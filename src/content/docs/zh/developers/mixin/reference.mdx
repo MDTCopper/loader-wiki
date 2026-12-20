@@ -648,8 +648,8 @@ public class MyMixin {
 ```
 
 **需要的 JVM 参数**：
-- `-Dmixin.debug.export=true` → 全局导出所有目标类
-- `-Dmixin.debug.export.decompile=true` → 导出时反编译（需要 FernFlower 在 classpath）
+- `--mixin-flag DEBUG_EXPORT`（或 `-Dmixin.debug.export=true`）→ 全局导出所有目标类到 `.mixin.out/`
+- Copper 版 Mixin 已裁剪 FernFlower 反编译器，导出后的 `.class` 文件请用外部反编译工具（如 Vineflower / CFR / IDEA）查看
 - `-Dmixin.debug.verbose=true` → 启用 `print = true` 功能
 
 | 参数 | 类型 | 默认值 | 说明 |

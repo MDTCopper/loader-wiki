@@ -5,15 +5,17 @@ import mermaid from 'astro-mermaid';
 import { rehypeBaseLinks } from './src/plugins/rehype-base-links.mjs';
 
 // GitHub Pages 项目站点的部署地址：站点挂在用户名域名下，仓库名作为子路径。
-// 将来若绑定自定义域名，只需改这两行（并把 BASE 改回 '/'）。
+// 将来若绑定自定义域名，只需改这两行（并把默认 BASE 改回 '/'）。
+// 历史 tag 构建时通过环境变量 WIKI_BASE 注入子路径（如 /loader-wiki/v/<tag>/）。
 const SITE = 'https://mdtcopper.github.io';
-const BASE = '/loader-wiki/';
+const rawBase = process.env.WIKI_BASE || '/loader-wiki/';
+const BASE = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
 // https://astro.build/config
 export default defineConfig({
 	// site 决定 canonical、sitemap 与 OpenGraph 里的绝对地址。
 	site: SITE,
-	// base 必须与仓库名完全一致，否则 CSS、JS、图标都会 404。
+	// base 必须与部署路径完全一致，否则 CSS、JS、图标都会 404。
 	// Starlight 会自动给 favicon 补上 base，但正文里手写的 /zh/... 链接不会，
 	// 所以下面用 rehypeBaseLinks 在构建期统一补齐（详见该插件文件里的注释）。
 	base: BASE,
@@ -33,6 +35,9 @@ export default defineConfig({
 			// 站点图标取自 launcher 的 assets/images/copper.png，与启动器用的是同一张。
 			logo: { src: './src/assets/copper.png', alt: 'Copper' },
 			favicon: '/copper.png',
+			components: {
+				LanguageSelect: './src/components/VersionLanguageSelect.astro',
+			},
 			// 多语言：每种语言的正文放在同名子目录里（src/content/docs/zh/、src/content/docs/en/…）。
 			// 未翻译的页面会自动回退显示默认语言的内容，并在页面顶部提示「尚未翻译」，
 			// 所以新增语言时可以先只注册 locale，之后再往对应目录补译文。

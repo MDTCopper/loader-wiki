@@ -1,0 +1,113 @@
+---
+import DefaultLanguageSelect from '@astrojs/starlight/components/LanguageSelect.astro';
+
+const currentVersion = process.env.WIKI_VERSION || 'latest';
+const rootBase = '/loader-wiki/';
+const currentBase = (process.env.WIKI_BASE || rootBase).replace(/\/?$/, '/');
+---
+
+<div class="copper-header-selects">
+	<label class="copper-version-wrap" aria-label="文档版本">
+		<select
+			class="copper-version-select"
+			data-current-version={currentVersion}
+			data-current-base={currentBase}
+			data-root-base={rootBase}
+		>
+			<option value="latest" selected={currentVersion === 'latest'}>latest</option>
+			{currentVersion !== 'latest' && (
+				<option value={currentVersion} selected>{currentVersion}</option>
+			)}
+		</select>
+	</label>
+	<DefaultLanguageSelect />
+</div>
+
+<script is:inline>
+	(() => {
+		const selects = document.querySelectorAll('.copper-version-select');
+		if (!selects.length) return;
+
+		const rootBase = selects[0].dataset.rootBase || '/loader-wiki/';
+
+		const populate = (tags) => {
+			for (const select of selects) {
+				const current = select.dataset.currentVersion || 'latest';
+				const seen = new Set(['latest']);
+				select.innerHTML = '';
+
+				const latestOpt = document.createElement('option');
+				latestOpt.value = 'latest';
+				latestOpt.textContent = 'latest';
+				latestOpt.selected = current === 'latest';
+				select.appendChild(latestOpt);
+
+				for (const tag of tags) {
+					if (!tag || seen.has(tag)) continue;
+					seen.add(tag);
+					const opt = document.createElement('option');
+					opt.value = tag;
+					opt.textContent = tag;
+					opt.selected = current === tag;
+					select.appendChild(opt);
+				}
+
+				if (current !== 'latest' && !seen.has(current)) {
+					const opt = document.createElement('option');
+					opt.value = current;
+					opt.textContent = current;
+					opt.selected = true;
+					select.appendChild(opt);
+				}
+			}
+		};
+
+		for (const select of selects) {
+			select.addEventListener('change', () => {
+				const target = select.value;
+				const currentBase = select.dataset.currentBase || rootBase;
+				let relPath = window.location.pathname.startsWith(currentBase)
+					? window.location.pathname.slice(currentBase.length)
+					: 'zh/';
+				if (!relPath) relPath = 'zh/';
+				const targetBase =
+					target === 'latest' ? rootBase : `${rootBase}v/${encodeURIComponent(target)}/`;
+				window.location.href = `${targetBase}${relPath}${window.location.search}${window.location.hash}`;
+			});
+		}
+
+		fetch(`${rootBase}versions.json`)
+			.then((res) => (res.ok ? res.json() : null))
+			.then((data) => {
+				if (data && Array.isArray(data.tags)) populate(data.tags);
+			})
+			.catch(() => {});
+	})();
+</script>
+
+<style>
+	.copper-header-selects {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+
+	.copper-version-wrap {
+		display: inline-flex;
+		align-items: center;
+	}
+
+	.copper-version-select {
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.375rem;
+		background-color: var(--sl-color-bg-nav);
+		color: var(--sl-color-gray-1);
+		font-size: var(--sl-text-sm);
+		padding: 0.25rem 0.5rem;
+		cursor: pointer;
+	}
+
+	.copper-version-select:hover {
+		border-color: var(--sl-color-gray-3);
+	}
+</style>

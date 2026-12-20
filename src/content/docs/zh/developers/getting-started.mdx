@@ -16,7 +16,7 @@ import { Steps, Aside, FileTree } from '@astrojs/starlight/components';
 | 项目 | 要求 |
 | ---- | ---- |
 | JDK | **17–27**。**Mindustry v9 起要求 Java 25**，所以配 v9 的 `gameVersion` 调试时，请用 25 到 27 之间的 JDK（见[加载器命令行 · 准备](/zh/developers/cli/#准备)） |
-| 游戏 | 加载器要求官方发行版 **146.0 及以上**或 BE 构建号 **24369 及以上**（见[版本、依赖与冲突](/zh/developers/versions/#加载器支持的游戏版本)），模板默认的 `gameVersion` 已满足 |
+| 游戏 | 加载器支持官方发行版 **146 – 160.8** 或 BE 构建号 **24369 – 27928**（见[版本、依赖与冲突](/zh/developers/versions/#加载器支持的游戏版本)），模板默认的 `gameVersion` 已满足 |
 | 网络 | 首次构建要从 jitpack 拉取加载器与 Mixin 依赖；调试时还要下载加载器 Jar 与游戏 Jar |
 
 ## 获取模板
@@ -113,7 +113,7 @@ ext {
 ```
 
 - **`copperVersion`** 填加载器的发行 tag（例如 `0.2.0`）或某个 commit hash。别写 `snapshot`——那是给 GitHub Release 用的通道名，也别写 `-SNAPSHOT`，jitpack 每次拉取都会重新构建，卡很久；
-- **`mixinVersion`** 必须与 `copperVersion` 配套：去 `https://github.com/MDTCopper/loader/blob/<copperVersion>/gradle.properties` 上看同一份声明（`mixinVersion=...`）。两者成对出现，例如加载器 `0.2.0` 对应 `mixinVersion=0.1.7`；
+- **`mixinVersion`** 必须与 `copperVersion` 配套：去 `https://github.com/MDTCopper/loader/blob/<copperVersion>/gradle.properties` 上看同一份声明（`mixinVersion=...`）。两者成对出现，例如加载器 `0.2.0` 对应 `mixinVersion=0.2.2`；
 - **`gameVersion`** 决定编译时用的游戏 API，也决定调试时下载哪个游戏版本。
 
 依赖部分模板已经写好，一般不用动：
@@ -124,7 +124,7 @@ dependencies {
     compileOnly "com.github.MDTCopper.loader:mod:$copperVersion"     // CopperMod 等模组侧 API
     compileOnly "com.github.Anuken.Mindustry:core:$gameVersion"
     annotationProcessor "com.github.MDTCopper:Mixin:$mixinVersion:processor"
-    loaderDesktop "com.github.MDTCopper.loader:desktop:$copperVersion"   // 仅调试用
+    loaderDesktop "com.github.MDTCopper.loader:standalone:$copperVersion"   // 仅调试用
 }
 ```
 
@@ -137,7 +137,7 @@ dependencies {
 
 | 任务 | 作用 |
 | ---- | ---- |
-| `downloadLoader` | 把 `loader:desktop` 存成项目根目录下的 `loader.jar` |
+| `downloadLoader` | 把 `loader:standalone` 存成项目根目录下的 `loader.jar` |
 | `downloadMindustry` | 从 GitHub Release 下载 `gameVersion` 的游戏 Jar，存成 `game.jar` |
 | `prepareDebugJar` | 构建模组，并复制成 `.mindustry/copper/mods/mod-to-debug.jar` |
 | `prepareDebug` | 依次执行上面三个 |

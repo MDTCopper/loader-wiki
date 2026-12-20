@@ -1,9 +1,10 @@
 name: Deploy Wiki to GitHub Pages
 
 on:
-  # 推送到主分支时触发部署
+  # 推送到主分支或推送任意 tag 时触发部署
   push:
     branches: ["main"]
+    tags: ["*"]
   # 允许在 Actions 页面手动触发
   workflow_dispatch:
 
@@ -24,6 +25,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
 
       # Astro 7 要求 Node >= 22.12.0（见 node_modules/astro/package.json 的 engines），
       # 不要降回 20，否则构建会直接失败。
@@ -36,14 +40,96 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build static site
-        run: npm run build
+      - name: Build latest and tagged versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT_DIR="$PWD"
+          OUT_DIR="$ROOT_DIR/site_out"
+          rm -rf "$OUT_DIR"
+          mkdir -p "$OUT_DIR"
 
-      # 产物目录是 Astro 默认的 dist/（不是 build/，也不是 site/）
+          # 1. 构建 main（latest）到根路径 /loader-wiki/
+          WIKI_BASE="/loader-wiki/" WIKI_VERSION="latest" npm run build
+          cp -r dist/. "$OUT_DIR/"
+
+          # 2. 按创建时间倒序构建每个 tag 到 /loader-wiki/v/<tag>/
+          TAGS=()
+          while IFS= read -r tag; do
+            [ -n "$tag" ] && TAGS+=("$tag")
+          done < <(git tag --sort=-creatordate)
+
+          BUILT_TAGS=()
+          for tag in "${TAGS[@]}"; do
+            echo "::group::Build tag $tag"
+            WT="$(mktemp -d)"
+            git worktree add --detach "$WT" "$tag"
+
+            TAG_BASE="/loader-wiki/v/${tag}/"
+            node -e '
+              const fs = require("fs");
+              const path = require("path");
+              const wt = process.argv[1];
+              const tagBase = process.argv[2];
+
+              // 兼容早于 WIKI_BASE 支持的历史 tag
+              const cfgPath = path.join(wt, "astro.config.mjs");
+              if (fs.existsSync(cfgPath)) {
+                let cfg = fs.readFileSync(cfgPath, "utf8");
+                if (!cfg.includes("WIKI_BASE")) {
+                  cfg = cfg.replace(
+                    /const\s+BASE\s*=\s*["\x27]\/loader-wiki\/["\x27]\s*;/,
+                    `const BASE = ${JSON.stringify(tagBase)};`
+                  );
+                  fs.writeFileSync(cfgPath, cfg);
+                }
+              }
+
+              // 重写首页 frontmatter 中硬编码的 /loader-wiki/ 链接，避免从历史版本跳回 latest
+              const docsDir = path.join(wt, "src", "content", "docs");
+              if (fs.existsSync(docsDir)) {
+                for (const entry of fs.readdirSync(docsDir, { withFileTypes: true })) {
+                  if (!entry.isDirectory()) continue;
+                  const idx = path.join(docsDir, entry.name, "index.mdx");
+                  if (fs.existsSync(idx)) {
+                    const orig = fs.readFileSync(idx, "utf8");
+                    const updated = orig.replaceAll("link: /loader-wiki/", `link: ${tagBase}`);
+                    if (updated !== orig) fs.writeFileSync(idx, updated);
+                  }
+                }
+              }
+            ' "$WT" "$TAG_BASE"
+
+            if [ -f "$WT/package-lock.json" ] && cmp -s "$ROOT_DIR/package-lock.json" "$WT/package-lock.json"; then
+              ln -s "$ROOT_DIR/node_modules" "$WT/node_modules"
+            else
+              (cd "$WT" && npm ci)
+            fi
+
+            (cd "$WT" && WIKI_BASE="$TAG_BASE" WIKI_VERSION="$tag" npm run build)
+            mkdir -p "$OUT_DIR/v/$tag"
+            cp -r "$WT/dist/." "$OUT_DIR/v/$tag/"
+            BUILT_TAGS+=("$tag")
+
+            git worktree remove --force "$WT"
+            rm -rf "$WT"
+            echo "::endgroup::"
+          done
+
+          # 3. 写入 versions.json 供顶栏版本切换器动态读取
+          node -e '
+            const fs = require("fs");
+            const outPath = process.argv[1];
+            const tags = process.argv.slice(2);
+            fs.writeFileSync(outPath, JSON.stringify({ latest: "latest", tags }, null, 2) + "\n");
+          ' "$OUT_DIR/versions.json" "${BUILT_TAGS[@]}"
+
+          touch "$OUT_DIR/.nojekyll"
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./dist
+          path: ./site_out
 
   deploy:
     environment:

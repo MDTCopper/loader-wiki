@@ -81,13 +81,7 @@ export default defineConfig({
 						{ label: '数据、设置与本地化', slug: 'developers/data' },
 						{ label: '加载器命令行', slug: 'developers/cli' },
 						{ label: '启动报错', slug: 'developers/startup-errors' },
-						{
-							label: 'Android 平台',
-							items: [
-								{ label: 'ART 平台', slug: 'developers/android-art' },
-								{ label: 'android-bridge 平台', slug: 'developers/android-bridge' },
-							],
-						},
+						{ label: 'Android 平台', slug: 'developers/android-bridge' },
 						{ label: '收录到模组浏览器', slug: 'developers/browser-listing' },
 					],
 				},

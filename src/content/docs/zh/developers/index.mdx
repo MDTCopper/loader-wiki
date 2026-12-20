@@ -56,8 +56,7 @@ Copper 的模组模型由四层组成，请按顺序阅读：
 
 - **[加载器命令行](/zh/developers/cli/)**：直接运行桌面版加载器 Jar 的启动方式与完整参数参考。
 - **[启动报错](/zh/developers/startup-errors/)**：命令行启动时的报错对照与解决办法。
-- **[Android（ART）平台](/zh/developers/android-art/)**：Android 端的工作方式——dex 缓存构建流程与对模组作者的影响。
-- **[android-bridge 平台](/zh/developers/android-bridge/)**：在设备上起一个真 JVM 直接跑桌面版；含两条 Android 路线的选型对比。
+- **[android-bridge 平台](/zh/developers/android-bridge/)**：Android 端的实现方式——在设备上起一个真 JVM 直接跑桌面版加载器与游戏，以及放弃 ART 路线的原因。
 
 ### 发布与分发
 
@@ -74,4 +73,4 @@ Copper 的模组模型由四层组成，请按顺序阅读：
 | 游戏内模组设置 | 模组设置统一收进「模组设置」页面，可绑定模组自己的设置文件 | [数据、设置与本地化](/zh/developers/data/#游戏内设置页面) |
 | Mixin 热修改 | 对游戏或模组字节码注入 | [Mixin 概述](/zh/developers/mixin/) |
 | 扩展网络数据包 | 数据包上限 256 扩展到 65536 | [网络数据包](/zh/developers/networking/) |
-| Android 支持 | 两条路线：ART 上跑 dex 缓存，或由桥起一个真 JVM 跑桌面版 | [Android（ART）平台](/zh/developers/android-art/) · [android-bridge 平台](/zh/developers/android-bridge/) |
+| Android 支持 | 通过 android-bridge 在设备上起一个真 JVM，直接运行桌面版加载器与游戏 | [android-bridge 平台](/zh/developers/android-bridge/) |

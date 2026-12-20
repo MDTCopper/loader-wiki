@@ -7,7 +7,22 @@ const currentBase = (process.env.WIKI_BASE || rootBase).replace(/\/?$/, '/');
 ---
 
 <div class="copper-header-selects">
-	<label class="copper-version-wrap" aria-label="文档版本">
+	<label class="copper-version-label" aria-label="文档版本">
+		<svg
+			class="icon label-icon"
+			width="16"
+			height="16"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z" />
+			<path d="M7 7h.01" />
+		</svg>
 		<select
 			class="copper-version-select"
 			data-current-version={currentVersion}
@@ -19,6 +34,16 @@ const currentBase = (process.env.WIKI_BASE || rootBase).replace(/\/?$/, '/');
 				<option value={currentVersion} selected>{currentVersion}</option>
 			)}
 		</select>
+		<svg
+			class="icon caret"
+			width="16"
+			height="16"
+			viewBox="0 0 24 24"
+			fill="currentColor"
+			aria-hidden="true"
+		>
+			<path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z" />
+		</svg>
 	</label>
 	<DefaultLanguageSelect />
 </div>
@@ -89,25 +114,68 @@ const currentBase = (process.env.WIKI_BASE || rootBase).replace(/\/?$/, '/');
 	.copper-header-selects {
 		display: flex;
 		align-items: center;
-		gap: 0.75rem;
+		gap: 1rem;
 	}
 
-	.copper-version-wrap {
-		display: inline-flex;
+	.copper-version-label {
+		--sl-label-icon-size: 0.875rem;
+		--sl-caret-size: 1.25rem;
+		--sl-select-inline-padding: 0.5rem;
+		position: relative;
+		display: flex;
 		align-items: center;
+		gap: 0.25rem;
+		color: var(--sl-color-gray-1);
+	}
+
+	.copper-version-label:hover {
+		color: var(--sl-color-gray-2);
+	}
+
+	.copper-version-label .icon {
+		position: absolute;
+		top: 50%;
+		transform: translateY(-50%);
+		pointer-events: none;
+	}
+
+	.copper-version-label .label-icon {
+		font-size: var(--sl-label-icon-size);
+		width: var(--sl-label-icon-size);
+		height: var(--sl-label-icon-size);
+		inset-inline-start: 0;
+	}
+
+	.copper-version-label .caret {
+		font-size: var(--sl-caret-size);
+		width: var(--sl-caret-size);
+		height: var(--sl-caret-size);
+		inset-inline-end: 0;
 	}
 
 	.copper-version-select {
-		border: 1px solid var(--sl-color-gray-5);
-		border-radius: 0.375rem;
-		background-color: var(--sl-color-bg-nav);
-		color: var(--sl-color-gray-1);
+		border: 0;
+		padding-block: 0.625rem;
+		padding-inline: calc(var(--sl-label-icon-size) + var(--sl-select-inline-padding) + 0.25rem)
+			calc(var(--sl-caret-size) + var(--sl-select-inline-padding) + 0.25rem);
+		margin-inline: calc(var(--sl-select-inline-padding) * -1);
+		background-color: transparent;
+		text-overflow: ellipsis;
+		color: inherit;
 		font-size: var(--sl-text-sm);
-		padding: 0.25rem 0.5rem;
 		cursor: pointer;
+		appearance: none;
+		-webkit-appearance: none;
 	}
 
-	.copper-version-select:hover {
-		border-color: var(--sl-color-gray-3);
+	.copper-version-select option {
+		background-color: var(--sl-color-bg-nav);
+		color: var(--sl-color-gray-1);
+	}
+
+	@media (min-width: 50rem) {
+		.copper-version-select {
+			font-size: var(--sl-text-sm);
+		}
 	}
 </style>

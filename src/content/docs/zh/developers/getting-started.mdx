@@ -124,13 +124,13 @@ dependencies {
     compileOnly "com.github.MDTCopper.loader:mod:$copperVersion"     // CopperMod 等模组侧 API
     compileOnly "com.github.Anuken.Mindustry:core:$gameVersion"
     annotationProcessor "com.github.MDTCopper:Mixin:$mixinVersion:processor"
-    loaderDesktop "com.github.MDTCopper.loader:standalone:$copperVersion"   // 仅调试用
+    loaderStandalone "com.github.MDTCopper.loader:standalone:$copperVersion"   // 仅调试用
 }
 ```
 
 - `loader:core`（含 `copper.loader.*`）与 `loader:mod`（含 `copper.core.mod.CopperMod`）通过 **jitpack** 拉取；
 - `annotationProcessor` 是 **Mixin 注解处理器**，用来在编译期检查 Mixin 注解的正确性；
-- `compileOnly` 的依赖**不会**被打进 Jar——这些类运行时由加载器提供；`loaderDesktop` 只在调试任务里用到，同样不进 Jar；
+- `compileOnly` 的依赖**不会**被打进 Jar——这些类运行时由加载器提供；`loaderStandalone` 只在调试任务里用到，同样不进 Jar；
 - `jar` 任务会把 `copper.mod.json`（或 `copper.mod.hjson`）与 `icon.png` 放到 Jar 根目录。
 
 模板还注册了四个调试用的任务，`Debug` 运行配置会按顺序调用它们：

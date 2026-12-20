@@ -10,7 +10,7 @@ import { Aside } from '@astrojs/starlight/components';
 ## 准备
 
 1. **游戏 Jar**：官方发布的**桌面版** Jar，例如从 [Mindustry 官方仓库 Release](https://github.com/Anuken/Mindustry/releases) 下载的 `Mindustry-Desktop-xxx.jar`，或 [MindustryBuilds](https://github.com/Anuken/MindustryBuilds/releases) 的 BE 构建。
-2. **加载器 Jar**：从 [MDTCopper/loader 的 Release](https://github.com/MDTCopper/loader/releases) 下载——带版本号的**发行版** `desktop-<版本>.jar`（固定不动，例如 `desktop-0.2.0.jar`），或者每次 push 都会重建的**快照** `desktop-snapshot.jar`（两者区别见下文）。本文后续示例统一把它写作 `CopperLoader.jar`。
+2. **加载器 Jar**：从 [MDTCopper/loader 的 Release](https://github.com/MDTCopper/loader/releases) 下载——带版本号的**发行版** `standalone-<版本>.jar`（固定不动，例如 `standalone-0.2.0.jar`），或者每次 push 都会重建的**快照** `standalone-snapshot.jar`（两者区别见下文）。本文后续示例统一把它写作 `CopperLoader.jar`。
 3. **Java 17–27**：Copper 的 Mixin 引擎要求 Java 17+，加载器当前声明的支持范围是 **17 到 27**。这个范围写在 loader 仓库 `gradle.properties` 的 `javaVersionRange` 里，构建时连同版本号一起写进 Jar 内的 `version.properties`，供启动器与工具判断该配哪版 Java。低于 17 会直接失败并抛出 `UnsupportedClassVersionError`；高于 27 同样不行——Mixin 解析标准库类时读的是运行中 JRE 的 modules，而加载器内置的 ASM 只认到 Java 27 的类文件版本，详见[启动报错 · Java 版本问题](/zh/developers/startup-errors/#java-版本问题)。游戏本身的要求更高：**Mindustry v9 起要求 Java 25**，游戏 Jar 换成 v9 之后，请把这里的 `java` 也换成 JDK 25 或更高（上限 27），否则同样会因为版本过低而启动失败。
 
 ## 启动
@@ -25,7 +25,7 @@ java -jar CopperLoader.jar -G mindustry.jar
 
 ```
 CopperLoader v0.2.0
-Game info: Desktop Release 8.159.7
+Game info: Desktop v8 159.7
 Found N mods.
 Launching game.
 ```
@@ -62,8 +62,7 @@ Launching game.
 | | `--verbose` | 输出更详细的日志 |
 | `-v` | `--version` | 打印加载器的版本标签后退出 |
 | | `--vanilla` | 原版模式：只加载原版 Mindustry 模组、核心模组与 Copper 插件（见下文） |
-| | `--mixin-log <modId>` | 为指定模组启用 Mixin 审计日志 |
-| | `--mixin-flag <modId,flag1,...>` | 为指定模组添加 Mixin 环境标志 |
+| | `--mixin-flag <flag1,flag2,...>` | 添加全局 Mixin 环境标志（可重复） |
 | | `--mod-debug-jar <path>` | 要调试的模组**已安装**的 Jar 路径（见下文） |
 | | `--mod-debug-classpath <path>` | 该模组的编译输出（目录或 Jar），调试时用它取代 Jar 里的同名类 |
 
@@ -100,9 +99,8 @@ Launching game.
 
 | 想要什么 | 用什么 |
 | -------- | ------ |
-| 更详细的加载器日志 | `-d`（调试）或 `--verbose`（详细） |
-| 某个模组的 Mixin 注入过程 | `--mixin-log <modId>` |
-| 为某个模组加 Mixin 环境标志 | `--mixin-flag <modId,flag1,...>` |
+| 更详细的加载器与 Mixin 日志 | `-d`（调试）或 `--verbose`（详细） |
+| 添加全局 Mixin 环境标志 | `--mixin-flag <flag1,flag2,...>` |
 | 在 IDE 里调试某个模组（含热交换） | `--mod-debug-jar` + `--mod-debug-classpath`（见下文） |
 | 按报错找原因 | [启动报错](/zh/developers/startup-errors/) |
 
@@ -135,4 +133,4 @@ java -jar CopperLoader.jar -G mindustry.jar \
 
 ## Android 端
 
-Android 端同样运行这份 `desktop-<版本>.jar`：通过 [android-bridge 平台](/zh/developers/android-bridge/) 在设备上起一个真 JVM，由 [loader-wrapper](https://github.com/MDTCopper/loader-wrapper) 接管并拉起桌面版加载器，运行方式由启动器安排。
+Android 端同样运行这份 `standalone-<版本>.jar`：通过 [android-bridge 平台](/zh/developers/android-bridge/) 在设备上起一个真 JVM，由 [loader-wrapper](https://github.com/MDTCopper/loader-wrapper) 接管并拉起桌面版加载器，运行方式由启动器安排。

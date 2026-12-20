@@ -198,7 +198,7 @@ java --enable-native-access=ALL-UNNAMED -jar loader.jar -G game.jar \
 - **编译输出优先于 Jar。** `--mod-debug-classpath` 指向 Gradle 的编译输出 `build/classes/java/main`，它排在 Jar 里的同名类之前，所以代码改完必须**重新编译**才生效；`copper.mod.json` 这类元数据读的仍是被调试的那份 Jar，改了要重跑 `prepareDebug`；
 - **热交换默认只能改方法体。** 改方法体、改 Mixin 的注入逻辑可以热交换；增删字段或方法、改继承关系要重启游戏——这是运行用的 JDK 的限制，换掉它就能放宽，见[增强热交换](#增强热交换)。原理见[加载器命令行 · 调试模组](/zh/developers/cli/#调试模组)；
 - **JDK 版本。** `Debug` 配置把运行 JRE 指定成了 **25**（加载器支持 17–27，见[环境要求](#环境要求)），本机没有 JDK 25 就换成 25 到 27 之间的一个；
-- **看 Mixin 的注入过程。** 在 Program arguments 末尾加上 `--mixin-log 你的模组id`，启动日志会打印每个 Mixin 的应用情况（见[Mixin 入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)）。
+- **看 Mixin 的注入过程。** 在 Program arguments 末尾加上 `-d`（或 `--verbose`），启动日志会打印每个 Mixin 的应用情况（见[Mixin 入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)）。
 
 不想用 IDEA 的话，上面那条命令就是等价做法，各参数的含义见[加载器命令行](/zh/developers/cli/)。
 

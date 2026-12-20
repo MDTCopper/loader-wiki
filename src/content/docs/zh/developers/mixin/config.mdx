@@ -86,15 +86,15 @@ Copper 的 Mixin 配置**不是**原版 Mixin 的 `mixins.json` 格式。它在�
 ```json
 "mixins": {
   "*": ["CommonPatch", "AlwaysPatch"],
-  "<8.0.27179": "BackportPatch",
-  ">=8.159": "ModernPatch"
+  "<27179 || <159": "BackportPatch",
+  ">=27179 || >=159": "ModernPatch"
 }
 ```
 
 **行为：**
 
-1. 加载器取目标的版本号（例如游戏版本 `8.159.7`）；
-2. 逐条把键当作版本过滤器（语法与[版本、依赖与冲突](/zh/developers/versions/#semver-过滤器表达式语法)完全一致）进行匹配；
+1. 加载器取目标的版本号（例如游戏版本 `v8 159.7` 或其他模组的 SemVer 版本）；
+2. 逐条把键当作版本过滤器进行匹配——目标为游戏本体时使用[游戏版本过滤器](/zh/developers/versions/#游戏版本与游戏版本过滤器)，目标为其他模组时使用 [SemVer 过滤器](/zh/developers/versions/#semver-过滤器表达式语法)；
 3. **所有匹配**的条目被合并进一个数组（去重），作为最终生效的 Mixin 列表：
    - 值为字符串，则加入单个类名；
    - 值为数组，则逐项加入（去重）。
@@ -112,9 +112,11 @@ Copper 的 Mixin 配置**不是**原版 Mixin 的 `mixins.json` 格式。它在�
     "minVersion": "0.8",
     "package": "copper.core.patch.impl",
     "mixins": {
-      "*": ["CMods", "COS", "CVars", "CBeControl", "CVersion", "CServerLauncher"],
-      "<8.0.27179 || (>= 8.1 <8.159)": "CNetBackport",
-      "(>=8.0.27179 <8.1) || >=8.159": "CNet"
+      "*": ["CMods", "COS", "CVars", "CBeControl", "CVersion", "CServerLauncher", "CSettingsCategory", "CSettingsMenuDialog"],
+      "<27179 || <159": "CNetBackport",
+      ">=27179 || >=159": "CNet",
+      "<25295 || <147": ["CScriptsBackport", "ICScriptsAccessor", "CScriptModuleProviderBackport"],
+      ">=25295 || >=147": "CCrashHandler"
     }
   }
 }
@@ -132,24 +134,24 @@ Copper 的 Mixin 配置**不是**原版 Mixin 的 `mixins.json` 格式。它在�
 
 ## 版本过滤器写法速查
 
-键的写法与依赖版本过滤一致（完整语法见[版本、依赖与冲突](/zh/developers/versions/#semver-过滤器表达式语法)）：
+键的写法与依赖版本过滤一致：注入游戏本体时按[游戏版本过滤器](/zh/developers/versions/#游戏版本与游戏版本过滤器)解析，注入其他模组时按 [SemVer 过滤器](/zh/developers/versions/#semver-过滤器表达式语法)解析：
 
-| 写法 | 示例 | 含义 |
-| ---- | ---- | ---- |
-| `*` | `"*"` | 总是匹配 |
-| 精确 | `"8.159.7"` | 精确版本 |
-| 通配 | `"8.15*"`、`"8.x"` | 分量通配 |
-| 比较 | `">=8.159"`、`"<8.0.27179"` | 比较 |
-| 区间 | `"8.1 - 8.158"` | 闭区间 |
-| 组合 | `"(>=8.0.27179 <8.1) \|\| >=8.159"` | 与/或/分组 |
-| 字符串回退 | `"some-version"` | 解析失败时按精确字符串匹配 |
+| 写法 | 游戏版本示例 | 模组版本示例 | 含义 |
+| ---- | ------------ | ------------ | ---- |
+| `*` | `"*"` | `"*"` | 总是匹配 |
+| 精确 | `"159.7"`、`"27179"`、`"v8"` | `"1.2.3"` | 精确版本（正式版 / BE / 大版本 / SemVer） |
+| 通配 | `"159.*"`、`"v*"` | `"1.x"` | 分量通配 |
+| 比较 | `">=159"`、`"<27179"`、`">=v8"` | `">=1.0.0"` | 比较 |
+| 区间 | `"146 - 159"`、`"24369 - 27179"` | `"1.0.0 - 2.0.0"` | 闭区间（游戏版本两端须同形式） |
+| 组合 | `">=27179 \|\| >=159"` | `"(>=1.0.0 && <1.5.0) \|\| 2.0.0"` | 与/或/分组 |
+| 字符串回退 | — | `"some-version"` | 模组版本解析失败时按精确字符串匹配 |
 
 ## 常见问题
 
 ### 配置找到了但一个 Mixin 都没生效
 
 - 确认 `package` + 类名拼出的全限定名与实际类一致；
-- 确认版本过滤器匹配当前目标版本（用 `--mixin-log` 查看，见[入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)）；
+- 确认版本过滤器匹配当前目标版本（用 `-d` 或 `--verbose` 查看，见[入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)）；
 - 确认目标 id 正确（`mindustry` 或模组 id）。
 
 ### 报 `failed to find mixin config in copper assets of mod A`

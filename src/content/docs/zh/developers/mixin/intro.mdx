@@ -329,8 +329,8 @@ Mixin 的目标不限于游戏本体，也可以是**其他已安装的模组**�
   "config": {
     "mixins": {
       "*": ["CommonPatch"],
-      "<8.0.27179": ["OldVersionPatch"],
-      ">=8.159": ["NewVersionPatch"]
+      "<27179 || <159": ["OldVersionPatch"],
+      ">=27179 || >=159": ["NewVersionPatch"]
     }
   }
 }
@@ -341,19 +341,19 @@ Mixin 的目标不限于游戏本体，也可以是**其他已安装的模组**�
 ### 开启 Mixin 日志
 
 ```bash
-java -jar CopperLoader.jar -G mindustry.jar --mixin-log example:examplemod
+java -jar CopperLoader.jar -G mindustry.jar -d
 ```
 
-`--mixin-log <模组id>` 为该模组启用审计日志，输出每个 Mixin 的应用情况。
+Mixin 日志与加载器共用日志级别：使用 `-d`（调试）或 `--verbose`（详细）启动，即可查看每个 Mixin 的应用情况。
 
 ### 导出变换后的类
 
 ```bash
-java -jar CopperLoader.jar -G mindustry.jar --mixin-flag example:examplemod,DEBUG_EXPORT
+java -jar CopperLoader.jar -G mindustry.jar --mixin-flag DEBUG_EXPORT
 ```
 
-- `--mixin-flag <模组id,标志1,标志2,...>` 设置 Mixin 环境标志；
-- `DEBUG_EXPORT` 会把注入后的类写到工作目录的 `.mixin.out/<容器id>/` 下（可用反编译工具查看）；
+- `--mixin-flag <标志1,标志2,...>` 设置全局 Mixin 环境标志（可多次指定）；
+- `DEBUG_EXPORT` 会把注入后的类写到工作目录的 `.mixin.out/` 下（可用反编译工具查看）；
 - 其他可用标志见 `org.spongepowered.asm.mixin.MixinEnvironment.Option`。
 
 ### 在 IDE 里调试

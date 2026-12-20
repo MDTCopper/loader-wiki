@@ -112,7 +112,7 @@ sequenceDiagram
 	桥的解析器遇到**不认识的、以 `-` 开头的词会直接报错**，所以加载器选项与游戏的 `-` 参数都不能直接写在向量里。桥和加载器各自认一次 `--`，因此要套两层：
 
 	```text
-	--loader-jar wrapper.jar --loader-jar desktop.jar --main copper.wrapper.Main \
+	--loader-jar wrapper.jar --loader-jar standalone.jar --main copper.wrapper.Main \
 	  -- --vanilla -- -width 800
 	```
 
@@ -125,13 +125,13 @@ sequenceDiagram
 
 ```text
 --loader-jar loader-wrapper-<版本>.jar
---loader-jar desktop-<版本>.jar
+--loader-jar standalone-<版本>.jar
 --main copper.wrapper.Main
 ```
 
 - `-L` 的顺序**就是 classpath 顺序**：适配器在前（它是主类），加载器桌面 Jar 在后；
 - wrapper 把桥给的 classpath 原样翻译成加载器自己的 `--game-jar`，加载器随后接管启动——读取模组、建立 Mixin 引擎，最后回到桥的入口把游戏起来；
-- 加载器自己的选项（`--vanilla`、`-d`、`--mixin-log` 等）因此能直接从启动参数给，剩下的交给游戏本体；
+- 加载器自己的选项（`--vanilla`、`-d`、`--mixin-flag` 等）因此能直接从启动参数给，剩下的交给游戏本体；
 - 模组放在 `<数据目录>/copper/mods/` 与 `<数据目录>/mods/`，与桌面版一致。
 
 <Aside type="note" title="不用加载器时">

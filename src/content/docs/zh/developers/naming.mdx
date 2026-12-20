@@ -92,5 +92,7 @@ flowchart LR
 | 贴图 | `assets/sprites/` |
 | Copper 自己的资源（Mixin 配置等） | `assets/copper/` |
 | 模组数据目录 | `<数据目录>/copper/datas/<作者-模组名>/` |
+| Mixin 配置内存 URI | `copper://<目标容器id>/<来源容器id>.json` |
+| Mixin 调试导出目录 | `.mixin.out/class/<容器id>/` |
 
-`<作者-模组名>` 就是 `id` 把冒号换成连字符，与模组名用的是同一个串，只是不带 `copper-` 前缀。完整目录速查见[数据、设置与本地化 · 文件目录速查](/zh/developers/data/#文件目录速查)。
+所有路径与 URI 中的容器 `id` 都会把冒号（`:`）换成连字符（`-`），即 `<作者-模组名>` 形式（不带 `copper-` 前缀；`mindustry` 保持不变）。完整目录速查见[数据、设置与本地化 · 文件目录速查](/zh/developers/data/#文件目录速查)。

@@ -353,7 +353,7 @@ java -jar CopperLoader.jar -G mindustry.jar --mixin-flag DEBUG_EXPORT
 ```
 
 - `--mixin-flag <标志1,标志2,...>` 设置全局 Mixin 环境标志（可多次指定）；
-- `DEBUG_EXPORT` 会把注入后的类写到工作目录的 `.mixin.out/` 下（可用反编译工具查看）；
+- `DEBUG_EXPORT` 会把注入后的类写到工作目录的 `.mixin.out/class/<容器id>/` 下（可用反编译工具查看）；
 - 其他可用标志见 `org.spongepowered.asm.mixin.MixinEnvironment.Option`。
 
 ### 在 IDE 里调试

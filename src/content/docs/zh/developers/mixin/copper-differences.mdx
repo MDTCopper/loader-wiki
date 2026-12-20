@@ -63,7 +63,7 @@ Mixin 配置的 `target` 字段（`@env(...)` 目标选择器）在原版中无�
 
 ## 调试导出
 
-配合 `--mixin-flag DEBUG_EXPORT` 使用，Mixin 引擎会把变换后的类文件导出到工作目录下的 `.mixin.out/` 目录中（见[入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)）。
+配合 `--mixin-flag DEBUG_EXPORT` 使用，Mixin 引擎会把变换后的类文件导出到工作目录下的 `.mixin.out/class/<容器id>/` 目录中（避免不同容器的同名类互相覆盖，映射规则见[命名与映射](/zh/developers/naming/#文件与目录)）（见[入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)）。
 
 ## 服务提供方式不同
 

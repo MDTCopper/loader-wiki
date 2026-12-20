@@ -113,7 +113,7 @@ ext {
 ```
 
 - **`copperVersion`** 填加载器的发行 tag（例如 `0.2.0`）或某个 commit hash。别写 `snapshot`——那是给 GitHub Release 用的通道名，也别写 `-SNAPSHOT`，jitpack 每次拉取都会重新构建，卡很久；
-- **`mixinVersion`** 必须与 `copperVersion` 配套：去 `https://github.com/MDTCopper/loader/blob/<copperVersion>/gradle.properties` 上看同一份声明（`mixinVersion=...`）。两者成对出现，例如加载器 `0.2.0` 对应 `mixinVersion=0.2.3`；
+- **`mixinVersion`** 必须与 `copperVersion` 配套：去 `https://github.com/MDTCopper/loader/blob/<copperVersion>/gradle.properties` 上看同一份声明（`mixinVersion=...`）。两者成对出现，例如加载器 `0.2.0` 对应 `mixinVersion=0.2.4`；
 - **`gameVersion`** 决定编译时用的游戏 API，也决定调试时下载哪个游戏版本。
 
 依赖部分模板已经写好，一般不用动：

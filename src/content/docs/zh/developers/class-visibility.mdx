@@ -33,6 +33,10 @@ Copper 把原版"加载器级"的浅隔离升级为**可见性级**的完整隔�
 	原版模组在 Copper 下按 `MindustryMod` 加载。为了不破坏原版生态，Copper 让原版模组**互相之间保持可见**（自动为每个原版模组建立指向其他原版模组的依赖边并附带 `include *` 放行，复刻原版 `ModClassLoader` 的行为）；但它们**不向 Copper 模组导出任何类**——Copper 模组要访问原版模组的类，必须声明依赖并显式 `imports`（见下文）。
 </Aside>
 
+<Aside type="tip" title="编译期与 IDE 可见性检查">
+	使用 [Smelter 构建插件](/zh/developers/smelter/)（`io.github.mdtcopper.smelter`）开发模组时，插件会在编译期按 `exports` 与 `imports` 规则裁剪 `modCompileOnly` 中的不可见类，使 IDE 补全自动隐藏这些类、引用时实时标红并在 `compileJava` 阶段直接报错，无需等到运行时才暴露问题。
+</Aside>
+
 ## 依赖声明
 
 容器是"墙围起来的类空间"。**声明依赖就是把两堵墙之间打开一扇门**——但门后能看见什么，由对方的导出规则决定。

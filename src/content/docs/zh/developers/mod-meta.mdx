@@ -227,22 +227,22 @@ for (Mod mod : Loader.mods.getMods()) {
 
 **命名空间与可选依赖可见性：** 第三方模组定义入口点键时，推荐使用自身模组 id 作为前缀（`作者:模组名` 或 `作者:模组名:子键`，如 `alice:modmenu`、`alice:modmenu:screens`）。当入口点键以某个已安装的 Copper 模组 id 开头时，Copper 会在解析阶段自动为提供方建立指向该模组**导出类**的可选可见性通道，无需把对方写进必填的 `dependencies` 中。
 
-消费方模组通过 `copper.core.Copper`（或 `Loader.mods`）按模组加载顺序查询与调用入口点，同一入口点在同一目标类型下只实例化一次并缓存：
+消费方模组通过 `Loader.mods`（`copper.loader.Loader`）按模组加载顺序查询与调用入口点，同一入口点在同一目标类型下只实例化一次并缓存：
 
 ```java
 // 快速检查是否存在入口点（不触发类加载）
-if (Copper.hasEntrypoints("alice:modmenu")) {
+if (Loader.mods.hasEntrypoints("alice:modmenu")) {
     // 直接获取实例列表
-    List<ModMenuApi> apis = Copper.getEntrypoints("alice:modmenu", ModMenuApi.class);
+    List<ModMenuApi> apis = Loader.mods.getEntrypoints("alice:modmenu", ModMenuApi.class);
 
     // 附带来源模组信息的懒加载容器
-    for (EntrypointContainer<ModMenuApi> c : Copper.getEntrypointContainers("alice:modmenu", ModMenuApi.class)) {
+    for (EntrypointContainer<ModMenuApi> c : Loader.mods.getEntrypointContainers("alice:modmenu", ModMenuApi.class)) {
         String modId = c.getProvider().id;
         ModMenuApi api = c.getEntrypoint();
     }
 
     // 批量调用（单个失败不会中断其余模组，最终汇总抛出 EntrypointException）
-    Copper.invokeEntrypoints("alice:modmenu", ModMenuApi.class, api -> api.register());
+    Loader.mods.invokeEntrypoints("alice:modmenu", ModMenuApi.class, api -> api.register());
 }
 ```
 

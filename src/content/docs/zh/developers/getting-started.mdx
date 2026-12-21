@@ -109,7 +109,6 @@ plugins {
 smelter {
     gameVersion = 'v160.8'
     loaderVersion = '0.2.0'
-    mixinVersion = '0.2.4'
 }
 ```
 
@@ -119,12 +118,12 @@ smelter {
 | ---- | ---- |
 | `gameVersion` | 目标游戏版本（例如 `'v160.8'`），决定编译 API 与调试运行的游戏 Jar |
 | `loaderVersion` | Copper 加载器发行 tag（例如 `'0.2.0'`）或 commit hash；不要写 `snapshot` 或 `-SNAPSHOT` |
-| `mixinVersion` | `MDTCopper/Mixin` 版本（例如 `'0.2.4'`）；内置 **MixinExtras `0.5.4`**，无需额外依赖 |
+| `mixinVersion` | 可选，手动覆盖 `MDTCopper/Mixin` 版本（例如 `'0.2.4'`）；默认情况下 `smelter` 会自动从 `loaderVersion`（`loader:core` 的依赖图）解析绑定的 `Mixin` 版本，且内置 **MixinExtras `0.5.4`**，无需额外依赖 |
 | `includeArc` | 可选，是否自动引入 Arc 依赖 |
 | `runDir` | 可选，调试运行工作目录（默认为项目根目录下的独立数据目录） |
 | `jvmArgs` | 可选，传递给调试 JVM 的额外参数 |
 | `gameArgs` | 可选，传递给 Mindustry 进程的额外参数 |
-| `autoDcevm` | 可选，是否自动检测 JetBrains Runtime 并追加 `-XX:+AllowEnhancedClassRedefinition` |
+| `autoHotSwap` | 可选，是否自动检测 JetBrains Runtime 并追加 `-XX:+AllowEnhancedClassRedefinition` |
 | `modMetaFile` | 可选，自定义模组元数据文件路径（默认查找 `copper.mod.json` / `copper.mod.hjson`） |
 
 ### 依赖配置
@@ -133,7 +132,7 @@ smelter {
 
 | 配置 | 作用 |
 | ---- | ---- |
-| `modCompileOnly` | 声明依赖的其他 Copper 模组（仅编译期），会自动参与编译期 `access` 拓宽与 Mixin 接口注入扫描 |
+| `modCompileOnly` | 声明依赖的其他 **Copper 模组或原版 Mindustry 模组**（仅编译期）；两者均可在编译期和运行时作为 Mixin 与 `access` 拓宽的目标，会自动参与编译期 `access` 拓宽与 Mixin 接口注入扫描 |
 | `smelterInclude` | 声明需要打进产物 Jar 内的运行时依赖库 |
 
 ### 自动编译期接口注入
@@ -204,7 +203,7 @@ Smelter 会自动扫描模组自身的 Mixin 源码（`@Mixin` + `implements`）
 
 普通 JDK 的热交换默认只能修改方法体。换成 [JetBrains Runtime](https://github.com/JetBrains/JetBrainsRuntime)（JBR）后，内置的 [DCEVM](https://ssw.jku.at/dcevm/) 支持在不重启游戏的情况下**增删方法、增删字段、改方法签名、增删内部类**。
 
-Smelter 默认会**自动检测 JetBrains Runtime** 并在需要时自动追加 `-XX:+AllowEnhancedClassRedefinition`（也可通过 `smelter { autoDcevm = false }` 关闭）：
+Smelter 默认会**自动检测 JetBrains Runtime** 并在需要时自动追加 `-XX:+AllowEnhancedClassRedefinition`（也可通过 `smelter { autoHotSwap = false }` 关闭）：
 
 <Steps>
 1. **将运行 JDK 切换为 JBR。** 在 Project Structure → SDKs 里添加 JetBrains Runtime（新版 IDEA 的 **Download JDK** 列表里直接有，也可以指向 IDEA 安装目录下的 `jbr`），并设为项目的 Gradle JVM。

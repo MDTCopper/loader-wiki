@@ -185,6 +185,10 @@ Copper 的 Mixin 0.2 在解析类信息时会跟踪每个类的所属容器（`S
 
 声明 Mixin 目标（`mixins` 字段）时，目标容器的公开类会进入你的查找范围。因此给其他模组写补丁时，即使不声明 `dependencies`，只要声明了 `mixins` 目标，也能看到目标模组的公开类。Mixin 注入本身不受导出规则限制——注入是字节码层面的操作，发生在目标容器内部。
 
+## 入口点与可选依赖可见性
+
+当模组在 `entrypoints` 中声明了以其他模组 id 开头的键（如 `"alice:modmenu"` 或 `"alice:modmenu:screens"`）时，如果 `alice:modmenu` 已安装，Copper 会在解析阶段自动建立指向该模组**导出类**的依赖通道；如果该模组未安装，则忽略且不加载入口点类。这样无需把可选集成目标写进 `dependencies`，就能在保持类隔离的前提下实现安全的跨模组对接（见[模组元数据 · entrypoints](/zh/developers/mod-meta/#entrypoints)）。
+
 ## 常见问题
 
 ### 我引用了别的模组的类，运行时报 `ClassNotFoundException`

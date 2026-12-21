@@ -1,0 +1,152 @@
+---
+title: 语言适配器
+description: 使用 LanguageAdapter 支持 Kotlin、Scala、Groovy 等其他 JVM 语言，以及语言库前置模组的标准组织方式。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Copper 内置的默认加载逻辑面向标准 Java 类（无参构造器、`::FIELD` 静态字段、`::method` 静态方法）。如果你使用 **Kotlin、Scala、Groovy** 等其他 JVM 语言开发模组，希望直接用语言原生的习惯写法声明主类与入口点（例如 Kotlin 的 `object` 单例、伴生对象或顶层属性），可以通过 **`LanguageAdapter`** 扩展实例化机制。
+
+## 推荐形态
+
+在 Copper 生态中，最佳实践是将某门语言的支持封装为一个独立的**语言库前置模组**（例如 `author:kotlin`）：
+
+1. **提供 `LanguageAdapter` 实现**：在自己的 `copper.mod.json` 中通过 `languageAdapters` 注册适配器名称（如 `"kotlin"`）。
+2. **可选打包并导出语言标准库**：将对应版本的标准库（如 `kotlin-stdlib`）打包进该前置模组，并通过 `exports` 统一导出（例如 `"include kotlin.*"`），同时把前置模组的 `version` 与标准库 SemVer 对齐。
+3. **下游模组按需依赖**：使用该语言的模组在 `dependencies` 中声明最低版本（如 `"author:kotlin": ">=2.1.0"`），编译期通过 `modCompileOnly` 引入标准库与适配器。
+
+这样既能让所有下游模组共享同一份标准库、避免跨模组传递语言类型时因类加载器不同而 `ClassCastException`，又能借助 Copper 的 SemVer 依赖系统自动保证向下兼容；如果某个模组需要特殊版本的扩展库（如特定版本的 `kotlinx-coroutines`）且仅在内部使用，依然可以自己私有打包，由 Copper 的容器隔离保护互不冲突。
+
+<Aside type="note" title="标准库打包是可选的">
+	`LanguageAdapter` 与标准库打包之间没有强制绑定。语言库模组既可以同时提供适配器和共享标准库，也可以只提供轻量适配器，由下游模组自行决定是否打包依赖。
+</Aside>
+
+## 实现 LanguageAdapter
+
+实现 `copper.loader.mod.LanguageAdapter` 接口并提供一个**无参构造器**。适配器拿到的是目标模组的 `Mod` 实例，应通过 `mod.container.loadOwnClass(...)` 加载类，以遵守 Copper 的容器类隔离规则：
+
+```java
+package example.kotlin;
+
+import copper.loader.mod.LanguageAdapter;
+import copper.loader.mod.LanguageAdapterException;
+import copper.loader.mod.Mod;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+
+public class KotlinAdapter implements LanguageAdapter {
+    @Override
+    public <T> T create(Mod mod, String value, Class<T> type) throws LanguageAdapterException {
+        try {
+            // 如果目标是一个带公共静态 INSTANCE 字段的 Kotlin object，直接返回其单例
+            if (!value.contains("::")) {
+                Class<?> clazz = mod.container.loadOwnClass(value);
+                if (clazz != null) {
+                    try {
+                        Field instance = clazz.getField("INSTANCE");
+                        if (Modifier.isStatic(instance.getModifiers())) {
+                            Object obj = instance.get(null);
+                            if (type.isInstance(obj)) {
+                                return type.cast(obj);
+                            }
+                        }
+                    } catch (NoSuchFieldException ignored) {
+                        // 不是 object，回退到默认适配器
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            throw new LanguageAdapterException("Failed to resolve Kotlin target: " + value, t);
+        }
+        return LanguageAdapter.getDefault().create(mod, value, type);
+    }
+}
+```
+
+## 在语言库模组中注册
+
+语言库模组在 `copper.mod.json` 的 `languageAdapters` 字段中声明自己提供的适配器（键为适配器名称，值为实现类的全限定名），并在 `exports` 中按需导出语言标准库：
+
+```json
+{
+  "version": 1,
+  "meta": {
+    "id": "example:kotlin",
+    "name": "Copper Kotlin Language",
+    "author": "Example",
+    "main": "example.kotlin.KotlinLangMod",
+    "version": "2.3.20",
+    "hidden": true,
+
+    "languageAdapters": {
+      "kotlin": "example.kotlin.KotlinAdapter"
+    },
+    "exports": [
+      "include kotlin.*",
+      "include example.kotlin.*"
+    ]
+  }
+}
+```
+
+### 注册规则与生命周期
+
+- **初始化时机**：所有 `languageAdapters` 在所有模组容器初始化完成（`Mods.init()` 末尾）时实例化并注册，早于各模组的 `bootstrap()`、`load()` 与任何 `entrypoints` 查询。
+- **保留名**：`"default"` 为内置 Java 适配器的保留名称，不允许被覆盖。
+- **唯一性**：多个模组不能注册同名的语言适配器，发生冲突时加载器会直接报错退出。
+
+## 在下游模组中使用
+
+下游模组声明对语言库前置模组的依赖后，即可在 `main` 和 `entrypoints` 中使用对象形式指定 `adapter` 与 `value`：
+
+```json
+{
+  "version": 1,
+  "meta": {
+    "id": "bob:ktmod",
+    "name": "Kotlin Demo Mod",
+    "author": "Bob",
+    "version": "1.0.0",
+    "main": {
+      "adapter": "kotlin",
+      "value": "bob.ktmod.KtDemoMod"
+    },
+    "dependencies": {
+      "example:kotlin": ">=2.1.0"
+    },
+    "entrypoints": {
+      "alice:modmenu": [
+        {
+          "adapter": "kotlin",
+          "value": "bob.ktmod.compat.ModMenuCompat"
+        }
+      ]
+    }
+  }
+}
+```
+
+对应到 Kotlin 代码中，主类与入口点都可以直接写成 `object` 单例：
+
+```kotlin
+package bob.ktmod
+
+import copper.core.mod.CopperMod
+
+object KtDemoMod : CopperMod() {
+    @JvmStatic
+    fun bootstrap() {
+        // 如果需要早期 bootstrap 钩子，加上 @JvmStatic 即可被加载器发现
+    }
+
+    override fun init() {
+        // 模组初始化
+    }
+}
+```
+
+### 默认适配器与自定义记法
+
+- `main` 或 `entrypoints` 使用纯字符串，或者对象形式省略 `adapter` 时，默认使用 `"default"` 适配器（见[模组元数据 · entrypoints](/zh/developers/mod-meta/#entrypoints)）。
+- 当使用自定义 `adapter` 时，`copper.mod.json` 仅校验 `value` 非空，具体字符串记法完全由对应适配器自行解释。
+- 默认适配器拒绝直接绕过 `private` 构造器实例化单例类；如果未引入语言适配器而又想在入口点引用 Kotlin `object`，可直接写 `"bob.ktmod.compat.ModMenuCompat::INSTANCE"`。

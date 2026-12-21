@@ -40,6 +40,16 @@ Copper 模组使用 **`copper.mod.json`**（或 `copper.mod.hjson`）作为元�
     "hidden": false,
     "repo": "user/repo",
     "extra": { "subtitle": "My subtitle" },
+    "custom": {
+      "some:modmenu": {
+        "badges": ["library"]
+      }
+    },
+    "entrypoints": {
+      "some:modmenu": [
+        "example.examplemod.compat.ModMenuIntegration"
+      ]
+    },
 
     "dependencies": {
       "some:mod": ">=1.0.0",
@@ -95,15 +105,20 @@ Copper 模组使用 **`copper.mod.json`**（或 `copper.mod.hjson`）作为元�
 
 ### main
 
-- 类型：字符串
-- 主类的**全限定类名**（FQCN）；
-- **必须**以 `id` 把冒号替换为点后的形式开头。例如 `id` 为 `example:examplemod`，则 `main` 必须以 `example.examplemod.` 开头：
+- 类型：字符串，或 `{ "adapter": "<适配器名>", "value": "<目标声明>" }` 对象
+- 默认（字符串形式或 `adapter` 为 `"default"`）为主类的**全限定类名**（FQCN），**必须**以 `id` 把冒号替换为点后的形式开头。例如 `id` 为 `example:examplemod`，则 `main` 必须以 `example.examplemod.` 开头：
 
 ```json
 "main": "example.examplemod.ExampleMod"
 ```
 
-- 主类必须继承 `CopperMod`（见[主类与生命周期](/zh/developers/main-class/)）。
+- 使用其他 JVM 语言适配器时可写为对象形式（见[语言适配器](/zh/developers/language-adapters/)）：
+
+```json
+"main": { "adapter": "kotlin", "value": "example.examplemod.ExampleMod" }
+```
+
+- 最终解析出的主类实例必须继承 `CopperMod`（见[主类与生命周期](/zh/developers/main-class/)）。
 
 ### version
 
@@ -137,10 +152,98 @@ Copper 模组使用 **`copper.mod.json`**（或 `copper.mod.hjson`）作为元�
 ### extra
 
 - 类型：对象，默认 `{}`
-- 透传给原版 `ModMeta` 的附加字段，例如 `subtitle`。Copper 核心模组会把它桥接进 Mindustry 的模组注册表。
+- 透传给原版 Mindustry `ModMeta` 的附加字段，例如 `subtitle`。Copper 核心模组会把它反序列化并桥接进 Mindustry 的模组注册表，因此这里只应放置原版 `ModMeta` 认识的字段；模组自定义的扩展元数据请使用下文的 `custom`。
 
 ```json
 "extra": { "subtitle": "My subtitle" }
+```
+
+### custom
+
+- 类型：对象，默认 `{}`
+- 供模组或第三方库存放任意自定义静态元数据（例如模组列表标签、扩展配置、声明式标记），无需加载模组类即可在启动期读取；
+- **严格按模组 id 区分命名空间**：`custom` 的每个顶层键都必须是合法的 Copper 模组 id（`作者:模组名`，与 `id` 字段遵循同一校验规则，不允许裸键或 `mindustry` / `loader` 保留前缀），否则解析直接报错；
+- 每个命名空间下的值可以是任意合法的 JSON / HJSON 值（对象、数组、字符串、数字、布尔值或 `null`）。
+
+```json
+"custom": {
+  "alice:modmenu": {
+    "badges": ["library"],
+    "links": {
+      "docs": "https://example.com/docs"
+    }
+  },
+  "example:examplemod": {
+    "featureFlag": true
+  }
+}
+```
+
+运行时通过 `Mod` 实例上的访问器读取（返回 `copper.loader.util.Jval`）：
+
+```java
+for (Mod mod : Loader.mods.getMods()) {
+    if (mod.hasCustom("alice:modmenu")) {
+        Jval data = mod.getCustom("alice:modmenu");
+        // 读取自定义字段
+    }
+}
+```
+
+### languageAdapters
+
+- 类型：对象（映射：适配器名称 → 实现类全限定名），默认 `{}`
+- 由语言库前置模组声明自定义 `copper.loader.mod.LanguageAdapter` 实现，供下游模组在 `main` 或 `entrypoints` 中引用；`"default"` 为内置保留名，不可覆盖（详见[语言适配器](/zh/developers/language-adapters/)）。
+
+```json
+"languageAdapters": {
+  "kotlin": "example.kotlin.KotlinAdapter"
+}
+```
+
+### entrypoints
+
+- 类型：对象（映射：入口点键 → 字符串、`{ "adapter", "value" }` 对象或它们的数组），默认 `{}`
+- 声明本模组对外提供的类型化入口点，适合**跨模组扩展与可选依赖集成**：只有当消费方主动查询某个键时，对应的入口点类才会被懒加载并实例化；消费方模组未安装时，入口点类不会被加载，因此不会触发 `ClassNotFoundException` 或 `NoClassDefFoundError`。
+
+```json
+"entrypoints": {
+  "alice:modmenu": "example.examplemod.compat.ModMenuIntegration",
+  "bob:api:hooks": [
+    "example.examplemod.compat.HookA",
+    "example.examplemod.compat.HookB::INSTANCE",
+    "example.examplemod.compat.HookC::onHook"
+  ]
+}
+```
+
+每条入口点定义支持三种写法：
+
+| 写法 | 解析行为 |
+| ---- | -------- |
+| `pkg.ClassName` | 从本模组容器加载类并调用无参构造器，类必须实现或继承目标类型 |
+| `pkg.ClassName::FIELD` | 读取该类的静态字段，字段值必须非空且兼容目标类型 |
+| `pkg.ClassName::method` | 当目标类型为函数式接口时适配匹配的静态方法；否则查找返回目标类型的无参静态工厂方法 |
+
+**命名空间与可选依赖可见性：** 第三方模组定义入口点键时，推荐使用自身模组 id 作为前缀（`作者:模组名` 或 `作者:模组名:子键`，如 `alice:modmenu`、`alice:modmenu:screens`）。当入口点键以某个已安装的 Copper 模组 id 开头时，Copper 会在解析阶段自动为提供方建立指向该模组**导出类**的可选可见性通道，无需把对方写进必填的 `dependencies` 中。
+
+消费方模组通过 `copper.core.Copper`（或 `Loader.mods`）按模组加载顺序查询与调用入口点，同一入口点在同一目标类型下只实例化一次并缓存：
+
+```java
+// 快速检查是否存在入口点（不触发类加载）
+if (Copper.hasEntrypoints("alice:modmenu")) {
+    // 直接获取实例列表
+    List<ModMenuApi> apis = Copper.getEntrypoints("alice:modmenu", ModMenuApi.class);
+
+    // 附带来源模组信息的懒加载容器
+    for (EntrypointContainer<ModMenuApi> c : Copper.getEntrypointContainers("alice:modmenu", ModMenuApi.class)) {
+        String modId = c.getProvider().id;
+        ModMenuApi api = c.getEntrypoint();
+    }
+
+    // 批量调用（单个失败不会中断其余模组，最终汇总抛出 EntrypointException）
+    Copper.invokeEntrypoints("alice:modmenu", ModMenuApi.class, api -> api.register());
+}
 ```
 
 ### dependencies
@@ -174,7 +277,7 @@ Copper 模组使用 **`copper.mod.json`**（或 `copper.mod.hjson`）作为元�
 ```
 
 <Aside type="note" title="原版没有显式冲突的概念">
-	这是 Copper **新增**的能力——原版 Mindustry 没有显式冲突的概念。冲突判断与依赖一致，同样支持 `mindustry` 与 `loader` 特殊 id（例如声明与某些游戏版本冲突）。
+	这是 Copper **新增**的能力：原版 Mindustry 没有显式冲突的概念。冲突判断与依赖一致，同样支持 `mindustry` 与 `loader` 特殊 id（例如声明与某些游戏版本冲突）。
 </Aside>
 
 #### 依赖与冲突的区别
@@ -229,7 +332,7 @@ Copper 模组使用 **`copper.mod.json`**（或 `copper.mod.hjson`）作为元�
 }
 ```
 
-**注意：** `loader` 不是合法的 Mixin 目标——你不能对加载器自身应用 Mixin。
+**注意：** `loader` 不是合法的 Mixin 目标，不能对加载器自身应用 Mixin。
 
 ## 元数据格式版本
 
@@ -253,7 +356,10 @@ meta version is not supported: <版本号>
 | `description` | 字符串 | 否 | `""` | 描述 |
 | `hidden` | 布尔 | 否 | `false` | 隐藏模组（无新内容） |
 | `repo` | 字符串 | 否 | `""` | 仓库地址 |
-| `extra` | 对象 | 否 | `{}` | 透传附加字段 |
+| `extra` | 对象 | 否 | `{}` | 透传给原版 `ModMeta` 的附加字段 |
+| `custom` | 对象 | 否 | `{}` | 按模组 id 命名空间隔离的自定义元数据 |
+| `languageAdapters` | 对象 | 否 | `{}` | 注册自定义语言适配器（适配器名 → 实现类 FQCN） |
+| `entrypoints` | 对象 | 否 | `{}` | 懒加载类型化入口点（支持字符串与 `{ adapter, value }` 对象） |
 | `dependencies` | 对象 | 否 | `{}` | 依赖（id → 版本过滤） |
 | `conflicts` | 对象 | 否 | `{}` | 显式冲突（id → 版本过滤） |
 | `exports` | 字符串数组 | 否 | `[]` | 导出规则 |

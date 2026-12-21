@@ -88,7 +88,7 @@ smelter {
 | ---- | ---- | ------ | ---- |
 | `gameVersion` | `Property<String>` | 无（必填） | 目标 Mindustry 版本标签（如 `'v160.8'`）。未设置时不会自动添加 Mindustry / Arc 依赖，执行 `runClient` / `runServer` 会报错。 |
 | `loaderVersion` | `Property<String>` | `'0.2.0'` | Copper Loader 版本号（不要使用 `snapshot` 或 `-SNAPSHOT`）。 |
-| `mixinVersion` | `Property<String>` | 自动解析（回退 `'0.2.4'`） | 可选，显式覆盖 `com.github.MDTCopper:Mixin` 版本。未设置时，Smelter 会通过独立配置解析 `com.github.MDTCopper.loader:core:<loaderVersion>` 的传递依赖并自动读取其绑定的 `Mixin` 版本；仅在解析失败或依赖图中未找到时回退到 `'0.2.4'`。 |
+| `mixinVersion` | `Property<String>` | 自动解析（回退 `'0.2.5'`） | 可选，显式覆盖 `com.github.MDTCopper:Mixin` 版本。未设置时，Smelter 会通过独立配置解析 `com.github.MDTCopper.loader:core:<loaderVersion>` 的传递依赖并自动读取其绑定的 `Mixin` 版本；仅在解析失败或依赖图中未找到时回退到 `'0.2.5'`。 |
 | `includeArc` | `Property<Boolean>` | `true` | 是否自动将 `com.github.Anuken.Arc:arc-core:<gameVersion>` 加入 `compileOnly`。 |
 | `runDir` | `DirectoryProperty` | 项目根目录下的 `.mindustry` | `runClient` / `runServer` 传递给加载器 `-D` 的运行数据目录，并作为进程工作目录。 |
 | `jvmArgs` | `ListProperty<String>` | 空 | 追加传递给 `runClient` / `runServer` 的额外 JVM 参数。 |

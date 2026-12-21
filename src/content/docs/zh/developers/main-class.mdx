@@ -14,7 +14,7 @@ public abstract class CopperMod extends Mod {
 }
 ```
 
-`CopperMod` 目前只新增了一个可覆写的方法：`registerPackets()`（见[网络数据包](/zh/developers/networking/)），且它**是可选的**——不覆写也不影响模组加载。其余全部来自原版 `Mod`。
+`CopperMod` 目前只新增了一个可覆写的方法：`registerPackets()`（见[网络数据包](/zh/developers/networking/)），且它**是可选的**，不覆写也不影响模组加载。其余全部来自原版 `Mod`。
 
 ## 原版 Mod 的能力
 
@@ -146,7 +146,7 @@ public class ExampleMod extends CopperMod {
 
 ## 模组上下文工具类
 
-`copper.core.Copper` 提供了一系列静态工具，帮助模组访问自己的文件、数据目录与设置：
+`copper.core.Copper` 提供了一系列静态工具，帮助模组访问自己的文件、数据目录、设置与跨模组入口点：
 
 | 方法 | 说明 |
 | ---- | ---- |
@@ -159,6 +159,10 @@ public class ExampleMod extends CopperMod {
 | `Copper.getModFile(Class, path)` | 模组内任意文件 |
 | `Copper.getModAssetFolder(Class)` | 模组的 `assets` 文件夹 |
 | `Copper.getModAsset(Class, path)` | 模组 `assets` 下的文件 |
+| `Copper.hasEntrypoints(String)` | 检查是否存在指定键的入口点（不触发类加载） |
+| `Copper.getEntrypoints(String, Class)` | 按加载顺序获取指定键的全部入口点实例（见[模组元数据 · entrypoints](/zh/developers/mod-meta/#entrypoints)） |
+| `Copper.getEntrypointContainers(String, Class)` | 获取附带来源模组信息的懒加载入口点容器 |
+| `Copper.invokeEntrypoints(String, Class, Cons)` | 按加载顺序批量调用入口点 |
 | `Copper.createSettings(Class)` | 创建绑定到模组数据目录的 `Settings` 实例 |
 | `Copper.createBundle(Class)` | 创建多语言 bundle（见[数据、设置与本地化](/zh/developers/data/)） |
 | `Copper.translateModMeta(Class, bundle)` | 用 bundle 翻译模组元数据 |

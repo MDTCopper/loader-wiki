@@ -83,6 +83,8 @@ export default defineConfig({
 						{ label: '命名与映射', slug: 'developers/naming' },
 						{ label: '版本、依赖与冲突', slug: 'developers/versions' },
 						{ label: '类隔离机制', slug: 'developers/class-visibility' },
+						{ label: '软依赖实践', slug: 'developers/optional-dependencies' },
+						{ label: '语言适配器', slug: 'developers/language-adapters' },
 						{ label: '网络数据包', slug: 'developers/networking' },
 						{ label: '数据、设置与本地化', slug: 'developers/data' },
 						{ label: '加载器命令行', slug: 'developers/cli' },

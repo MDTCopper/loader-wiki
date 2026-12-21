@@ -6,13 +6,12 @@ description: 基于 SpongePowered Mixin 源码整理的完整注解参考。
 import { Aside } from '@astrojs/starlight/components';
 
 
-本文档基于 SpongePowered Mixin 源码（`org.spongepowered.asm.mixin` 包），以实例驱动的方式详尽介绍所有注解的用法。
+本文档基于 SpongePowered Mixin 源码（`org.spongepowered.asm.mixin` 包）与 Copper Mixin 扩展整理，以实例驱动的方式详尽介绍所有注解的用法。Copper Mixin 原生内置了 **MixinExtras 0.5.4**（`com.llamalad7.mixinextras.*`，包含运行时与注解处理器）、**枚举扩展（Enum Extension）** 以及 **Copper 运行时 `constraints` token**，**无需添加任何额外依赖**即可开箱即用。
 
 建议在开始之前先查看：
 
 - [Mixin 官方 Wiki](https://github.com/SpongePowered/Mixin/wiki)
-
--  [Fabric Wiki 的 Mixin 章节](https://wiki.fabricmc.net/zh_cn:tutorial:mixin_introduction)
+- [Fabric Wiki 的 Mixin 章节](https://wiki.fabricmc.net/zh_cn:tutorial:mixin_introduction)
 
 <Aside type="note" title="关于本文">
 	本文由 AI 生成，但经过人工检查，大体没有问题，仅供参考。
@@ -23,13 +22,12 @@ import { Aside } from '@astrojs/starlight/components';
 ## 目录
 
 - [核心注解](#核心注解)
-  - [枚举扩展（Enum Extension）](#枚举扩展enum-extension)
 - [访问器与调用器注解](#访问器与调用器注解)
 - [注入注解](#注入注解)
 - [注入辅助注解](#注入辅助注解)
+- [运行时约束（constraints 与 Token Provider）](#运行时约束constraints-与-token-provider)
 - [回调与参数类](#回调与参数类)
 - [At 注入点类型速查](#at-注入点类型速查)
-- [MixinExtras 增强注解](#mixinextras-增强注解)
 
 ---
 
@@ -103,6 +101,40 @@ public abstract class MyMixin extends BaseEntity {
 <Aside type="tip" title="配合 smelter 使用">
 	使用 `smelter` Gradle 插件时，它会在编译期自动扫描 `@Mixin` 类上的 `implements` 接口，无需重复在 JSON 配置中声明，外部代码也可直接调用注入的接口方法而无需强转。
 </Aside>
+
+
+#### 扩展枚举类（Enum Extension）
+
+Copper Mixin 原生支持直接用枚举类编写 `@Mixin`，向现有的 Java `enum` 追加新常量。Mixin 会在应用时自动将目标枚举的构造函数视为隐式 `@Shadow`，并更新 `$VALUES`、`values()` 与 `valueOf()`；若需在自定义常量初始化逻辑中获取当前枚举序号，可使用 `MixinIntrinsics.currentEnumOrdinal()`。
+
+```java
+// 场景：向 Mindustry 的 BlockGroup（或其他已有 enum）追加自定义枚举值
+@Mixin(TargetEnum.class)
+public enum MyEnumExtension {
+    CUSTOM_ALPHA("alpha", 1),
+    CUSTOM_BETA("beta", 2);
+
+    // 与目标枚举签名一致的构造函数（隐式视为 @Shadow，无需手动加注解）
+    MyEnumExtension(String name, int weight) {
+        throw new AssertionError();
+    }
+}
+```
+
+使用方式：
+
+```java
+// 通过 valueOf() 或 values() 访问新增常量
+TargetEnum custom = TargetEnum.valueOf("CUSTOM_ALPHA");
+```
+
+<Aside type="caution" title="枚举扩展注意事项">
+	- **不要**在新增的枚举常量上添加 `@Shadow` 或 `@Unique`。
+	- **不要**直接对 Mixin 枚举类型本身的 `ordinal()` 做 `switch` 判断；请先转换为目标枚举类型（`TargetEnum`）再参与 `switch` 或集合比较。
+	- 构造函数参数列表与顺序必须与目标枚举匹配。
+</Aside>
+
+---
 
 ### @Shadow
 
@@ -211,125 +243,10 @@ private void privateHelper() {
 }
 ```
 
-#### constraints —— 约束条件（运行时安全校验）
-
-`constraints` 是一种**运行时安全网**：它在 Mixin 应用时从环境获取 token 值，与声明的范围比较，不满足就抛 `ConstraintViolationException`，阻止 Mixin 应用。
-
-**语法**：`TOKEN(约束范围)`
-
-```
-格式:  TOKEN(约束)           → 值等于约束值
-       TOKEN(约束+)          → 值大于等于约束值（也可以用 TOKEN(约束>)或 TOKEN(约束-)）
-       TOKEN(<约束)          → 值小于约束值
-       TOKEN(<=约束)         → 值小于等于约束值
-       TOKEN(>约束)          → 值大于约束值
-       TOKEN(>=约束)         → 值大于等于约束值（也可以用 TOKEN(约束+)）
-       TOKEN(下限-上限)      → 值在范围内（含两端）
-       TOKEN(基数+偏移)      → 值在 基数 到 基数+偏移 范围内
-       TOKEN()               → token 必须存在，但可以为任意值
-```
-
-多个约束用分号 `;` 分隔，表示**全部都要满足**（AND）。
-
-**可用的内置 Token（`CopperTokenProvider`）**：
-
-CopperLoader 通过内置的 `CopperTokenProvider` 直接提供以下运行时约束 token，开箱即用：
-
-| Token | 含义 | 示例值 |
-|-------|------|--------|
-| `JAVA` | 当前 JVM 主版本号 | `17`、`21`、`25` |
-| `MINDUSTRY` / `GAME_BUILD` | Mindustry 构建号 | `159`、`160`、`27928` |
-| `GAME_NUMBER` | Mindustry 大版本号 | `7`、`8` |
-| `LOADER` | CopperLoader 数值版本（按 `major * 10000 + minor * 100 + patch` 编码） | `0.2.0` → `200` |
-| `CLIENT` / `SERVER` / `DESKTOP` | 端侧布尔值（`1` 表示命中，`0` 表示未命中） | `1`、`0` |
-
-**实例**：
-
-```java
-// 要求 Java >= 17 且 Mindustry 构建号 >= 159
-@Inject(method = "update()V", at = @At("HEAD"), constraints = "JAVA(17+);MINDUSTRY(159+)")
-private void onModernBuild(CallbackInfo ci) { }
-
-// 仅在客户端启用该注入
-@Inject(method = "draw()V", at = @At("TAIL"), constraints = "CLIENT(1)")
-private void onClientDraw(CallbackInfo ci) { }
-
-// 要求 Mindustry 8.x 且非无头服务端
-@Overwrite(constraints = "GAME_NUMBER(8);SERVER(0)")
-public void renderOverlay() { }
-
-// 要求 CopperLoader >= 0.2.0（0*10000 + 2*100 + 0 = 200）
-@Inject(method = "init()V", at = @At("HEAD"), constraints = "LOADER(200+)")
-private void onNewLoader(CallbackInfo ci) { }
-```
-
-#### 自定义 Token Provider（命名空间隔离）
-
-除了内置的 `CopperTokenProvider`，模组可以声明式地注册自定义 Token Provider。Copper Loader 会自动将其挂载到**当前模组 ID 对应的命名空间**下，避免不同模组之间的同名 Token 冲突。
-
-1. **实现 `IEnvironmentTokenProvider`**：直接匹配无前缀的大写 Token 名称（如 `"API_VERSION"`），**无需**在 Java 代码中硬编码任何模组前缀。
-
-```java
-public class MyTokenProvider implements IEnvironmentTokenProvider {
-    @Override
-    public int getPriority() { return DEFAULT_PRIORITY; }
-
-    @Override
-    public Integer getToken(String token, MixinEnvironment env) {
-        if ("API_VERSION".equals(token)) {
-            return MyMod.API_VERSION;  // 返回当前模组的 API 版本号
-        }
-        return null;  // 不认识则返回 null
-    }
-}
-```
-
-2. **在 Mixin 配置 JSON 中声明**：通过 `options.mixin.tokenProviders` 指定实现类的全限定名列表（详见[Mixin 配置 JSON 详解](/zh/developers/mixin/config/#options可选)）。
-
-```json
-"options": {
-  "mixin": {
-    "tokenProviders": ["com.example.MyTokenProvider"]
-  }
-}
-```
-
-3. **在 `constraints` 中引用 Token**：
-
-   - **使用自己的 Token**：直接写无前缀名称，如 `constraints = "API_VERSION(2+)"`（无冒号时优先查找当前模组命名空间，未命中再回退到全局内置 Token）。
-   - **使用其他模组的 Token**：加上目标模组 ID 前缀并用冒号分隔，如 `constraints = "other-mod:API_VERSION(2+)"`（大小写不敏感，统一转大写匹配；如果模组 ID 本身含冒号，按最后一个冒号切分）。
-   - **显式指定全局内置 Token**：使用前导冒号 `:TOKEN`（如 `:GAME_BUILD(159+)`、`:JAVA(17+)`）明确只查全局命名空间，跳过本模组的同名 Token；若本模组没有同名遮蔽，也可以直接无前缀使用。
-
-```java
-// 无冒号：优先查本模组命名空间，未命中再回退到全局
-@Inject(method = "init()V", at = @At("HEAD"), constraints = "API_VERSION(2+)")
-private void onApiV2(CallbackInfo ci) { }
-
-// 模组ID:TOKEN：仅查 other-mod 命名空间
-@Inject(method = "sync()V", at = @At("HEAD"), constraints = "other-mod:API_VERSION(2+)")
-private void onOtherModV2(CallbackInfo ci) { }
-
-// :TOKEN：明确仅查全局内置 Token（即使本模组定义了同名 Token 也不会遮蔽）
-@Inject(method = "load()V", at = @At("HEAD"), constraints = ":GAME_BUILD(159+)")
-private void onGlobalBuild(CallbackInfo ci) { }
-```
-
-**解析与隔离规则**：
-
-- 无冒号（`TOKEN`）：先查本模组命名空间，未命中再回退到全局内置 Token，不会串读其他模组的同名 Token。
-- 前导冒号（`:TOKEN`）：明确只查全局内置 Token，不查本模组或任何其他模组的命名空间。
-- 指定前缀（`模组ID:TOKEN`）：仅查对应模组的命名空间，未命中不会回退到全局。
-
-**约束失败时的行为**：
-```
-ConstraintViolationException: Token 'JAVA' has a value (8)
-which is less than the minimum value 16 in ...
-```
-Mixin 应用失败，对应被保护的代码不会注入。这确保了"这个 Mixin 只在特定条件下启用"的安全检查。
 
 | 参数 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `constraints()` | `String` | `""` | 约束表达式 |
+| `constraints()` | `String` | `""` | 运行时约束表达式，详见[运行时约束（constraints 与 Token Provider）](#运行时约束constraints-与-token-provider) |
 | `aliases()` | `String[]` | `{}` | 别名，仅用于**私有**方法 |
 | `remap()` | `boolean` | `false` | 是否参与混淆映射 |
 
@@ -762,40 +679,11 @@ public abstract class MixinEntityPlayer extends EntityLiving {
 
 ---
 
-### 枚举扩展（Enum Extension）
-
-直接用枚举类编写 `@Mixin`，向现有的 Java `enum` 追加新常量。Mixin 会在应用时自动将目标枚举的构造函数视为隐式 `@Shadow`，并更新 `$VALUES`、`values()` 与 `valueOf()`。
-
-```java
-// 场景：向 Mindustry 的 BlockGroup（或其他已有 enum）追加自定义枚举值
-@Mixin(TargetEnum.class)
-public enum MyEnumExtension {
-    CUSTOM_ALPHA("alpha", 1),
-    CUSTOM_BETA("beta", 2);
-
-    // 与目标枚举签名一致的构造函数（隐式视为 @Shadow，无需手动加注解）
-    MyEnumExtension(String name, int weight) {
-        throw new AssertionError();
-    }
-}
-```
-
-使用方式：
-
-```java
-// 通过 valueOf() 或 values() 访问新增常量
-TargetEnum custom = TargetEnum.valueOf("CUSTOM_ALPHA");
-```
-
-<Aside type="caution" title="枚举扩展注意事项">
-	- **不要**在新增的枚举常量上添加 `@Shadow` 或 `@Unique`。
-	- **不要**直接对 Mixin 枚举类型本身的 `ordinal()` 做 `switch` 判断；请先转换为目标枚举类型（`TargetEnum`）再参与 `switch` 或集合比较。
-	- 构造函数参数列表与顺序必须与目标枚举匹配。
-</Aside>
-
----
-
 ## 访问器与调用器注解
+
+<Aside type="tip" title="何时使用 access / smelter vs @Accessor / @Invoker">
+	如果只是单纯放宽目标字段/方法的 `private` 可见性或移除 `final` 修饰符，在 Mixin 配置 JSON 的 `access` 段声明并配合 `smelter` 进行编译期加宽，通常比编写样板化的 `@Accessor` / `@Invoker` 接口更简洁。需要封装复杂签名映射、跨类代理调用或构造函数 `<init>` 工厂方法时，再使用 `@Accessor` / `@Invoker`。
+</Aside>
 
 ### @Accessor
 
@@ -928,6 +816,8 @@ public List<Item> callGetDrops() {
 ---
 
 ## 注入注解
+
+Copper Mixin 原生内置了 **MixinExtras `0.5.4`**（无需额外依赖）。下表按职责统一整理了 Sponge Mixin 注入器与内置 MixinExtras 可组合注入器：在多模组共存环境下，推荐优先使用 `@WrapOperation`、`@ModifyExpressionValue`、`@ModifyReturnValue`、`@WrapWithCondition`、`@ModifyReceiver` 与 `@WrapMethod` 替代容易冲突的 `@Redirect` / `@Overwrite`。
 
 ### @Inject
 
@@ -1188,6 +1078,8 @@ public void foo() {
 
 #### 用 @Local 注解精确选择同类型中的特定变量
 
+> 完整的 `@Local` 参数表与 `LocalRef` 用法详见[注入辅助注解 → @Local](#local)。
+
 如果方法中有多个同类型的局部变量：
 ```java
 public void foo() {
@@ -1285,79 +1177,149 @@ private void onLambda(CallbackInfo ci) { ... }
 
 ---
 
-### @At
+### @WrapOperation
 
-指定注入点。它是 `@Inject`、`@Redirect`、`@ModifyArg` 等注解中 `at` 参数的值。
+> **导入路径（内置 MixinExtras 0.5.4）**：`com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation`、`com.llamalad7.mixinextras.injector.wrapoperation.Operation`。
 
-```java
-// 快捷形式
-@At("HEAD")
-// 等价于
-@At(value = "HEAD")
-
-// 带 target 的完整形式（注入到指定方法调用前）
-@At(value = "INVOKE", target = "La/b/c/Something;doSomething()V")
-
-// 用 ordinal 选择第 N 个匹配
-@At(value = "INVOKE", target = "La/b/c/Something;doSomething()V", ordinal = 0)
-// ordinal=0 → 第一个匹配的位置，ordinal=2 → 第三个匹配
-
-// 用 @Desc 代替字符串 target
-@At(value = "INVOKE", desc = @Desc(owner = Something.class, value = "doSomething", ret = void.class))
-
-// shift 偏移
-@At(value = "INVOKE", target = "...", shift = At.Shift.AFTER)   // 调用之后
-@At(value = "INVOKE", target = "...", shift = At.Shift.BY, by = 3)  // 偏移3条指令
-```
-
-#### 内置注入点速览
-
-| value | 位置 | 说明 |
-|-------|------|------|
-| `"HEAD"` | 方法第一条指令前 | 最常用的注入位置之一 |
-| `"RETURN"` | 每个 return 前 | 用于清理、日志等 |
-| `"TAIL"` | 方法最终 return 前 | 只注入一次（与 RETURN 不同） |
-| `"INVOKE"` | 方法调用前 | 需要 `target` 参数 |
-| `"INVOKE_ASSIGN"` | 方法调用 + 赋值之后 | 捕获返回值 |
-| `"FIELD"` | 字段访问前 | 需要 `target` + `opcode` |
-| `"NEW"` | new 对象后、构造前 | 对象创建拦截 |
-| `"INVOKE_STRING"` | 以 String 为目标的调用前 | String 特化版本 |
-| `"JUMP"` | 跳转指令前 | 需要 `opcode` |
-| `"CONSTANT"` | 常量加载前 | 配合 `@ModifyConstant` |
-| `"LOAD"` | 局部变量读取前 | 配合 `@ModifyVariable` |
-| `"STORE"` | 局部变量写入后 | 配合 `@ModifyVariable` |
-
-#### At.Shift 枚举
-
-| 值 | 效果 |
-|----|------|
-| `NONE` | 不偏移（默认） |
-| `BEFORE` | 往前偏移 1 条指令 |
-| `AFTER` | 往后偏移 1 条指令 |
-| `BY` | 按 `by` 参数偏移 |
-
-#### unsafe —— 构造器中安全注入
+`@Redirect` 的**安全可链式替代方案**。它通过 `Operation<T> original` 参数将目标操作（方法调用、字段读写、`new` 构造或 `instanceof`）包装起来，多个 mod 同时包装同一调用点时会自动形成调用链，不会互相覆盖。
 
 ```java
-// 默认情况下很多注入点不能在构造函数中使用（出于安全考虑）
-// 设置 unsafe=true 可以绕过限制，但需要你自己小心
-@At(value = "INVOKE", target = "La/b/Something;doStuff()V", unsafe = true)
+// 场景：安全地调整 Unit.damage(float) 调用时的伤害倍率
+@WrapOperation(
+    method = "update()V",
+    at = @At(value = "INVOKE", target = "Lmindustry/gen/Unit;damage(F)V")
+)
+private void wrapDamage(Unit target, float amount, Operation<Void> original) {
+    original.call(target, amount * 1.5f);  // 转发给原始操作（或链中的下一个 mod）
+}
 ```
 
-| 参数 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `id()` | `String` | `""` | 注入点 ID，附加到外层 ID 后（`"外层:此id"`） |
-| `value()` | `String` | （必填） | 注入点类型 |
-| `slice()` | `String` | `""` | 引用的 Slice ID |
-| `shift()` | `Shift` | `NONE` | 偏移 |
-| `by()` | `int` | `0` | BY 偏移量 |
-| `args()` | `String[]` | `{}` | 自定义注入点名参数 |
-| `target()` | `String` | `""` | 目标成员描述符 |
-| `desc()` | `Desc` | `@Desc("")` | 类型安全的 target |
-| `ordinal()` | `int` | `-1` | 序数，-1=全部，0=第一个 |
-| `opcode()` | `int` | `-1` | 字节码 opcode |
-| `remap()` | `boolean` | `false` | 是否混淆映射 |
-| `unsafe()` | `boolean` | `false` | 允许构造函数中的非 RETURN 注入 |
+| 要点 | 说明 |
+|------|------|
+| 支持的 `@At` 类型 | `INVOKE`、`FIELD`、`NEW`、`MIXINEXTRAS:EXPRESSION` 等 |
+| 参数签名 | 与目标操作相同（实例方法需在首位带接收者），末尾追加 `Operation<返回类型> original` |
+| 关键行为 | 调用 `original.call(...)` 执行原逻辑；不调用则完全跳过原操作 |
+
+---
+
+### @ModifyExpressionValue
+
+> **导入路径（内置 MixinExtras 0.5.4）**：`com.llamalad7.mixinextras.injector.ModifyExpressionValue`。
+
+修改任意表达式的求值结果（方法返回值、字段读取值或常量），同样**可链式组合**，不会像 `@Redirect` 那样破坏其他 mod。
+
+```java
+// 场景：修改 BuildPlan 或 Building 判定逻辑中读取的 health 上限 / 返回值
+@ModifyExpressionValue(
+    method = "updateTile()V",
+    at = @At(value = "INVOKE", target = "Lmindustry/world/blocks/power/PowerGraph;getSatisfaction()F")
+)
+private float boostSatisfaction(float original) {
+    return Math.min(1f, original * 1.2f);
+}
+```
+
+| 要点 | 说明 |
+|------|------|
+| 参数签名 | 接收原表达式的结果值，返回修改后的同类型值 |
+| 适用场景 | 修改 `INVOKE` 返回值、`FIELD`（`GETFIELD` / `GETSTATIC`）读取值或 `CONSTANT` |
+| 兼容性 | 多个 mod 可按顺序依次对结果进行加工 |
+
+---
+
+### @ModifyReturnValue
+
+> **导入路径（内置 MixinExtras 0.5.4）**：`com.llamalad7.mixinextras.injector.ModifyReturnValue`。
+
+更简洁地修改目标方法的返回值，无需编写 `CallbackInfoReturnable<T>` 和 `cancellable = true`。
+
+```java
+// 场景：修改某个方块或单位的最终返回值
+@ModifyReturnValue(method = "canBreak(Lmindustry/world/Tile;)Z", at = @At("RETURN"))
+private boolean preventBreak(boolean original) {
+    return original && !this.isProtected();
+}
+```
+
+| 要点 | 说明 |
+|------|------|
+| 参数签名 | 首位接收原返回值，返回修改后的同类型值（也支持搭配 `@Local` / `@Share`） |
+| 常用 `@At` | `"RETURN"`（每个返回点）或 `"TAIL"`（仅最后一个返回点） |
+| 与 `@Inject` 对比 | 语义更聚焦，避免误调 `ci.cancel()` 或漏写 `setReturnValue()` |
+
+---
+
+### @WrapWithCondition
+
+> **导入路径（内置 MixinExtras 0.5.4）**：`com.llamalad7.mixinextras.injector.v2.WrapWithCondition`。
+
+为 **void 方法调用**或**字段写入**添加条件守卫：回调返回 `true` 时执行原操作，返回 `false` 时跳过。支持多 mod 链式组合（任一返回 `false` 即跳过）。
+
+```java
+// 场景：满足条件时跳过某个 void 效果或状态写入
+@WrapWithCondition(
+    method = "update()V",
+    at = @At(value = "INVOKE", target = "Lmindustry/entities/Effect;at(FF)V")
+)
+private boolean shouldSpawnEffect(Effect effect, float x, float y) {
+    return !this.suppressEffects;  // 返回 false 时跳过 effect.at(x, y)
+}
+```
+
+| 要点 | 说明 |
+|------|------|
+| 适用范围 | 仅限返回值类型为 `void` 的 `INVOKE` 或写入操作（`PUTFIELD` / `PUTSTATIC`） |
+| 返回类型 | 必须返回 `boolean`（`true` = 执行，`false` = 跳过） |
+
+---
+
+### @ModifyReceiver
+
+> **导入路径（内置 MixinExtras 0.5.4）**：`com.llamalad7.mixinextras.injector.ModifyReceiver`。
+
+替换方法调用或字段访问的**接收者对象**（即 `a.foo()` 中的 `a`），无需重写整个调用。
+
+```java
+// 场景：将某个方法的调用接收者重定向到另一个实例
+@ModifyReceiver(
+    method = "draw()V",
+    at = @At(value = "INVOKE", target = "Larc/graphics/g2d/TextureRegion;width()I")
+)
+private TextureRegion swapRegion(TextureRegion original) {
+    return this.overrideRegion != null ? this.overrideRegion : original;
+}
+```
+
+| 要点 | 说明 |
+|------|------|
+| 参数签名 | 接收原接收者实例，返回同类型的接收者实例 |
+| 适用范围 | 实例方法调用（`INVOKE`）或实例字段访问（`FIELD`） |
+
+---
+
+### @WrapMethod
+
+> **导入路径（内置 MixinExtras 0.5.4）**：`com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod`、`com.llamalad7.mixinextras.injector.wrapoperation.Operation`。
+
+安全地**包装整个目标方法体**，效果类似 `@Overwrite`，但具备**可链式组合**能力：多个 mod 可以同时对同一个方法进行前置、后置或异常捕获处理。
+
+```java
+// 场景：在不覆盖原实现的前提下包裹整个 updateTile()
+@WrapMethod(method = "updateTile()V")
+private void wrapUpdateTile(Operation<Void> original) {
+    long start = System.nanoTime();
+    try {
+        original.call();
+    } finally {
+        this.lastTickNanos = System.nanoTime() - start;
+    }
+}
+```
+
+| 要点 | 说明 |
+|------|------|
+| 参数签名 | 与目标方法参数相同，末尾追加 `Operation<返回类型> original` |
+| 与 `@Overwrite` 对比 | `@Overwrite` 会直接丢弃原方法并导致 mod 冲突；`@WrapMethod` 支持多 mod 安全叠加 |
 
 ---
 
@@ -1365,7 +1327,7 @@ private void onLambda(CallbackInfo ci) { ... }
 
 用你的方法**替换**目标中的方法调用、字段访问或 new 操作。比 `@Inject` 更底层，可以直接改变程序逻辑。
 
-> **多模组兼容性建议：** `MDTCopper/Mixin` 已内置 **MixinExtras `0.5.4`**（无需额外依赖）。在多模组共存时，建议优先使用 `@WrapOperation`、`@ModifyExpressionValue`、`@ModifyReturnValue`、`@WrapWithCondition`、`@Local`、`@Share` 替代 `@Redirect`，详见[与 Minecraft Mixin 的差异](/zh/developers/mixin/copper-differences/#内置-mixinextras054)。
+> **多模组兼容性建议：** 同一注入点只能有一个 `@Redirect` 生效。需要多模组兼容时，建议优先使用可链式组合的 [`@WrapOperation`](#wrapoperation)、[`@ModifyExpressionValue`](#modifyexpressionvalue)、[`@WrapWithCondition`](#wrapwithcondition) 或 [`@ModifyReceiver`](#modifyreceiver)。
 
 #### 模式1：重定向方法调用
 
@@ -1833,6 +1795,82 @@ private int injected(int value) {
 
 ## 注入辅助注解
 
+### @At
+
+指定注入点。它是 `@Inject`、`@Redirect`、`@ModifyArg` 等注解中 `at` 参数的值。
+
+```java
+// 快捷形式
+@At("HEAD")
+// 等价于
+@At(value = "HEAD")
+
+// 带 target 的完整形式（注入到指定方法调用前）
+@At(value = "INVOKE", target = "La/b/c/Something;doSomething()V")
+
+// 用 ordinal 选择第 N 个匹配
+@At(value = "INVOKE", target = "La/b/c/Something;doSomething()V", ordinal = 0)
+// ordinal=0 → 第一个匹配的位置，ordinal=2 → 第三个匹配
+
+// 用 @Desc 代替字符串 target
+@At(value = "INVOKE", desc = @Desc(owner = Something.class, value = "doSomething", ret = void.class))
+
+// shift 偏移
+@At(value = "INVOKE", target = "...", shift = At.Shift.AFTER)   // 调用之后
+@At(value = "INVOKE", target = "...", shift = At.Shift.BY, by = 3)  // 偏移3条指令
+```
+
+#### 内置注入点速览
+
+| value | 位置 | 说明 |
+|-------|------|------|
+| `"HEAD"` | 方法第一条指令前 | 最常用的注入位置之一 |
+| `"RETURN"` | 每个 return 前 | 用于清理、日志等 |
+| `"TAIL"` | 方法最终 return 前 | 只注入一次（与 RETURN 不同） |
+| `"INVOKE"` | 方法调用前 | 需要 `target` 参数 |
+| `"INVOKE_ASSIGN"` | 方法调用 + 赋值之后 | 捕获返回值 |
+| `"FIELD"` | 字段访问前 | 需要 `target` + `opcode` |
+| `"NEW"` | new 对象后、构造前 | 对象创建拦截 |
+| `"INVOKE_STRING"` | 以 String 为目标的调用前 | String 特化版本 |
+| `"JUMP"` | 跳转指令前 | 需要 `opcode` |
+| `"CONSTANT"` | 常量加载前 | 配合 `@ModifyConstant` |
+| `"LOAD"` | 局部变量读取前 | 配合 `@ModifyVariable` |
+| `"STORE"` | 局部变量写入后 | 配合 `@ModifyVariable` |
+
+#### At.Shift 枚举
+
+| 值 | 效果 |
+|----|------|
+| `NONE` | 不偏移（默认） |
+| `BEFORE` | 往前偏移 1 条指令 |
+| `AFTER` | 往后偏移 1 条指令 |
+| `BY` | 按 `by` 参数偏移 |
+
+#### unsafe —— 构造器中安全注入
+
+```java
+// 默认情况下很多注入点不能在构造函数中使用（出于安全考虑）
+// 设置 unsafe=true 可以绕过限制，但需要你自己小心
+@At(value = "INVOKE", target = "La/b/Something;doStuff()V", unsafe = true)
+```
+
+| 参数 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `id()` | `String` | `""` | 注入点 ID，附加到外层 ID 后（`"外层:此id"`） |
+| `value()` | `String` | （必填） | 注入点类型 |
+| `slice()` | `String` | `""` | 引用的 Slice ID |
+| `shift()` | `Shift` | `NONE` | 偏移 |
+| `by()` | `int` | `0` | BY 偏移量 |
+| `args()` | `String[]` | `{}` | 自定义注入点名参数 |
+| `target()` | `String` | `""` | 目标成员描述符 |
+| `desc()` | `Desc` | `@Desc("")` | 类型安全的 target |
+| `ordinal()` | `int` | `-1` | 序数，-1=全部，0=第一个 |
+| `opcode()` | `int` | `-1` | 字节码 opcode |
+| `remap()` | `boolean` | `false` | 是否混淆映射 |
+| `unsafe()` | `boolean` | `false` | 允许构造函数中的非 RETURN 注入 |
+
+---
+
 ### @Slice
 
 将目标方法**切出一个片段**，限制注入点的搜索范围。让注入更精确、更不容易因目标方法变化而出错。
@@ -2096,6 +2134,106 @@ if (matchCount < selector.getMinMatchCount()) throw ...;   // 不满足下限 �
 
 ---
 
+### @Definition / @Expression
+
+> **导入路径（内置 MixinExtras 0.5.4）**：`com.llamalad7.mixinextras.expression.Definition`、`com.llamalad7.mixinextras.expression.Expression`。
+
+使用**接近 Java 源码的语义化表达式**来定位注入点，替代脆弱且可读性差的 `ordinal = 2` 指令计数。需要配合 `@At("MIXINEXTRAS:EXPRESSION")` 使用。
+
+```java
+// 场景：精准定位 `this.health < this.maxHealth * 0.5f` 表达式
+@Definition(id = "health", field = "Lmindustry/gen/Unit;health:F")
+@Definition(id = "maxHealth", field = "Lmindustry/gen/Unit;maxHealth:F")
+@Expression("this.health < this.maxHealth * 0.5")
+@ModifyExpressionValue(method = "update()V", at = @At("MIXINEXTRAS:EXPRESSION"))
+private boolean modifyLowHealthCheck(boolean original) {
+    return original || this.forceLowHealth();
+}
+```
+
+也可以配合 `id` / `method` / `type` 匹配方法调用或类型转换：
+
+```java
+@Definition(id = "team", method = "Lmindustry/gen/Unit;team()Lmindustry/game/Team;")
+@Definition(id = "derelict", field = "Lmindustry/game/Team;derelict:Lmindustry/game/Team;")
+@Expression("this.team() == derelict")
+@ModifyExpressionValue(method = "update()V", at = @At("MIXINEXTRAS:EXPRESSION"))
+private boolean treatAsDerelict(boolean original) {
+    return original;
+}
+```
+
+| 注解 | 说明 |
+|------|------|
+| `@Definition` | 为表达式中的标识符绑定目标（`field`、`method`、`type`、`local`），可重复标注 |
+| `@Expression` | 编写语义化字节码匹配表达式（如 `"a + b"`、`"foo(?, 1)"`、`"this.x == null"`） |
+| `@At("MIXINEXTRAS:EXPRESSION")` | 指示注入器使用上述 `@Expression` 的匹配结果作为注入点 |
+
+---
+### @Local
+
+> **导入路径（内置 MixinExtras 0.5.4）**：`com.llamalad7.mixinextras.sugar.Local`（如需在回调中回写局部变量，可配合 `com.llamalad7.mixinextras.sugar.ref.LocalRef` 等包装类）。
+
+MixinExtras 提供的局部变量捕获糖（Parameter Sugar），用于直接在注入回调参数中**按类型/名称/索引声明需要捕获的局部变量**。
+
+```java
+// 场景：直接捕获目标方法中的 Tile 与 Team 局部变量
+@Inject(
+    method = "build(Lmindustry/world/Tile;)V",
+    at = @At(value = "INVOKE", target = "Lmindustry/world/Tile;setBlock(Lmindustry/world/Block;)V")
+)
+private void onSetBlock(
+    CallbackInfo ci,
+    @Local Tile tile,                      // 按类型唯一匹配
+    @Local(argsOnly = true) Tile argTile,  // 仅从方法参数中匹配
+    @Local(ordinal = 0) int count          // 同类型存在多个时按序指定
+) {
+    // 直接使用 tile / count
+}
+```
+
+| 参数 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `argsOnly()` | `boolean` | `false` | 仅在目标方法参数中查找 |
+| `ordinal()` | `int` | `-1` | 同类型局部变量的出现序号（从 `0` 开始） |
+| `name()` | `String[]` | `{}` | 局部变量名（依赖调试信息） |
+| `index()` | `int` | `-1` | 显式 LVT 槽位索引 |
+| `print()` | `boolean` | `false` | 在日志中打印该注入点所有可用局部变量，辅助定位 |
+
+**与传统 `LocalCapture` 的核心区别**：
+- `LocalCapture.CAPTURE_FAILHARD` 要求按字节码 LVT 顺序**把注入点之前的全部局部变量一个不漏地列在参数表里**，一旦 Mindustry 更新或其他 mod 插入了临时变量就会签名失配崩溃。
+- `@Local` **只声明你真正用到的那几个变量**，不受无关变量增删影响，可与 `@Inject`、`@ModifyReturnValue`、`@WrapOperation` 等绝大多数注入器配合使用。
+
+---
+
+### @Share
+
+> **导入路径（内置 MixinExtras 0.5.4）**：`com.llamalad7.mixinextras.sugar.Share`。
+
+在**同一个目标方法内的多个注入回调之间共享状态**，避免在目标类上添加额外的 `@Unique` 实例字段（尤其适合静态方法或需要线程隔离的临时状态）。
+
+```java
+// 使用 LocalRef<T> / LocalIntRef / LocalBooleanRef 等引用包装类
+@Inject(method = "damage(F)V", at = @At("HEAD"))
+private void captureBefore(float amount, CallbackInfo ci, @Share("prevHealth") LocalFloatRef prevHealth) {
+    prevHealth.set(this.health);
+}
+
+@Inject(method = "damage(F)V", at = @At("TAIL"))
+private void logAfter(float amount, CallbackInfo ci, @Share("prevHealth") LocalFloatRef prevHealth) {
+    float delta = prevHealth.get() - this.health;
+    // 读取本次 damage 调用中实际扣除的血量
+}
+```
+
+常用共享引用类型（位于 `com.llamalad7.mixinextras.sugar.ref`）：
+- 对象引用：`LocalRef<T>`
+- 原始类型：`LocalBooleanRef`、`LocalByteRef`、`LocalCharRef`、`LocalShortRef`、`LocalIntRef`、`LocalLongRef`、`LocalFloatRef`、`LocalDoubleRef`
+
+> `@Share` 参数的 `value` 字符串作为共享槽位的唯一标识（同一 Mixin 类内生效，跨 Mixin 共享可使用 `namespace`）。
+
+---
+
 ### @Surrogate
 
 当 `@Inject` 需要注入多个签名不同的目标方法时，声明"替代"处理器来覆盖不同参数类型。
@@ -2186,6 +2324,125 @@ private Object getFieldValue(SomeClass owner) {
 ```
 
 可标注在**参数**上或**方法**（返回类型）上。
+
+---
+
+## 运行时约束（constraints 与 Token Provider）
+
+`constraints` 是一种**运行时安全网**：它在 Mixin 应用时从环境获取 token 值，与声明的范围比较，不满足就抛 `ConstraintViolationException`，阻止 Mixin 应用。该参数通用于 `@Overwrite`、`@Inject`、`@Redirect`、`@ModifyArg`、`@ModifyArgs`、`@ModifyVariable`、`@ModifyConstant` 以及内置 MixinExtras 注入器。
+
+### 约束表达式语法
+
+**语法**：`TOKEN(约束范围)`，多个约束用分号 `;` 分隔，表示**全部都要满足**（AND）。
+
+| 语法 | 含义 |
+|------|------|
+| `TOKEN()` | token 必须存在，但可以为任意值 |
+| `TOKEN(n)` | 值等于 `n` |
+| `TOKEN(n+)` | 值大于等于 `n`（也可写为 `TOKEN(>=n)` 或 `TOKEN(n>)`） |
+| `TOKEN(<n)` | 值小于 `n` |
+| `TOKEN(<=n)` | 值小于等于 `n` |
+| `TOKEN(>n)` | 值大于 `n` |
+| `TOKEN(>=n)` | 值大于等于 `n` |
+| `TOKEN(a-b)` | 值在 `[a, b]` 范围内（含两端） |
+| `TOKEN(a+d)` | 值在 `[a, a + d]` 范围内（基数 + 偏移） |
+| `A(...);B(...)` | 多个约束组合，全部满足（AND） |
+
+### 内置全局 Token（`CopperTokenProvider`）
+
+CopperLoader 通过内置的 `CopperTokenProvider` 直接提供以下运行时约束 token，开箱即用：
+
+| Token | 含义 | 示例值 |
+|-------|------|--------|
+| `JAVA` | 当前 JVM 主版本号 | `17`、`21`、`25` |
+| `GAME_NUMBER` | Mindustry 大版本号 | `7`、`8` |
+| `GAME_BUILD` / `MINDUSTRY` | Mindustry 构建号 | `159`、`160`、`27928` |
+| `LOADER` | CopperLoader 数值版本（按 `major * 10000 + minor * 100 + patch` 编码） | `0.2.0` → `200` |
+| `CLIENT` / `SERVER` / `DESKTOP` | 端侧布尔值（`1` 表示命中，`0` 表示未命中） | `1`、`0` |
+
+**实例**：
+
+```java
+// 要求 Java >= 17 且 Mindustry 构建号 >= 159
+@Inject(method = "update()V", at = @At("HEAD"), constraints = "JAVA(17+);MINDUSTRY(159+)")
+private void onModernBuild(CallbackInfo ci) { }
+
+// 仅在客户端启用该注入
+@Inject(method = "draw()V", at = @At("TAIL"), constraints = "CLIENT(1)")
+private void onClientDraw(CallbackInfo ci) { }
+
+// 要求 Mindustry 8.x 且非无头服务端
+@Overwrite(constraints = "GAME_NUMBER(8);SERVER(0)")
+public void renderOverlay() { }
+
+// 要求 CopperLoader >= 0.2.0（0*10000 + 2*100 + 0 = 200）
+@Inject(method = "init()V", at = @At("HEAD"), constraints = "LOADER(200+)")
+private void onNewLoader(CallbackInfo ci) { }
+```
+
+### 自定义 Token Provider（命名空间隔离）
+
+除了内置的 `CopperTokenProvider`，模组可以声明式地注册自定义 Token Provider。Copper Loader 会自动将其挂载到**当前模组 ID 对应的命名空间**下，避免不同模组之间的同名 Token 冲突。
+
+1. **实现 `IEnvironmentTokenProvider`**：直接匹配无前缀的大写 Token 名称（如 `"API_VERSION"`），**无需**在 Java 代码中硬编码任何模组前缀。
+
+```java
+public class MyTokenProvider implements IEnvironmentTokenProvider {
+    @Override
+    public int getPriority() { return DEFAULT_PRIORITY; }
+
+    @Override
+    public Integer getToken(String token, MixinEnvironment env) {
+        if ("API_VERSION".equals(token)) {
+            return MyMod.API_VERSION;  // 返回当前模组的 API 版本号
+        }
+        return null;  // 不认识则返回 null
+    }
+}
+```
+
+2. **在 Mixin 配置 JSON 中声明**：通过 `options.mixin.tokenProviders` 指定实现类的全限定名列表（详见[Mixin 配置 JSON 详解](/zh/developers/mixin/config/#options可选)）。
+
+```json
+"options": {
+  "mixin": {
+    "tokenProviders": ["com.example.MyTokenProvider"]
+  }
+}
+```
+
+3. **在 `constraints` 中引用 Token**：
+
+```java
+// 无冒号：优先查本模组命名空间，未命中再回退到全局
+@Inject(method = "init()V", at = @At("HEAD"), constraints = "API_VERSION(2+)")
+private void onApiV2(CallbackInfo ci) { }
+
+// 模组ID:TOKEN：仅查 other-mod 命名空间
+@Inject(method = "sync()V", at = @At("HEAD"), constraints = "other-mod:API_VERSION(2+)")
+private void onOtherModV2(CallbackInfo ci) { }
+
+// :TOKEN：明确仅查全局内置 Token（即使本模组定义了同名 Token 也不会遮蔽）
+@Inject(method = "load()V", at = @At("HEAD"), constraints = ":GAME_BUILD(159+)")
+private void onGlobalBuild(CallbackInfo ci) { }
+```
+
+**解析与隔离规则**：
+
+| 写法 | 解析规则 |
+|------|----------|
+| `TOKEN`（无冒号） | 先查本模组命名空间，未命中再回退到全局内置 Token，不会串读其他模组的同名 Token |
+| `:TOKEN`（前导冒号） | 明确只查全局内置 Token，跳过本模组或任何其他模组的同名遮蔽 |
+| `模组ID:TOKEN`（指定前缀） | 仅查对应模组命名空间，未命中不会回退到全局；大小写不敏感（统一转大写），若模组 ID 本身含冒号则按最后一个冒号切分 |
+
+### 约束失败时的行为
+
+```
+ConstraintViolationException: Token 'JAVA' has a value (8)
+which is less than the minimum value 16 in ...
+```
+
+Mixin 应用失败，对应被保护的代码不会注入。这确保了"这个 Mixin 只在特定条件下启用"的安全检查。
 
 ---
 
@@ -2328,241 +2585,5 @@ private void modifyPacket(Args args) {
 
 ---
 
-## MixinExtras 增强注解
-
-`MDTCopper/Mixin` 已直接内置 **MixinExtras 0.5.4**（包含运行时与注解处理器），**无需添加任何额外依赖**即可直接使用 `com.llamalad7.mixinextras.*` 包下的全部注解。
-
-<Aside type="note" title="为什么优先使用 MixinExtras？">
-	传统 `@Redirect` 同一注入点只能有一个 mod 生效，极易引发冲突；`LocalCapture` 则依赖脆弱的局部变量索引列表。MixinExtras 提供的链式包装器、语义化表达式定位与局部状态共享，能大幅提升多 mod 共存时的兼容性与代码可维护性。
-</Aside>
-
-### @WrapOperation
-
-`@Redirect` 的**安全可链式替代方案**。它通过 `Operation<T> original` 参数将目标操作（方法调用、字段读写、`new` 构造或 `instanceof`）包装起来，多个 mod 同时包装同一调用点时会自动形成调用链，不会互相覆盖。
-
-```java
-// 场景：安全地调整 Unit.damage(float) 调用时的伤害倍率
-@WrapOperation(
-    method = "update()V",
-    at = @At(value = "INVOKE", target = "Lmindustry/gen/Unit;damage(F)V")
-)
-private void wrapDamage(Unit target, float amount, Operation<Void> original) {
-    original.call(target, amount * 1.5f);  // 转发给原始操作（或链中的下一个 mod）
-}
-```
-
-| 要点 | 说明 |
-|------|------|
-| 支持的 `@At` 类型 | `INVOKE`、`FIELD`、`NEW`、`MIXINEXTRAS:EXPRESSION` 等 |
-| 参数签名 | 与目标操作相同（实例方法需在首位带接收者），末尾追加 `Operation<返回类型> original` |
-| 关键行为 | 调用 `original.call(...)` 执行原逻辑；不调用则完全跳过原操作 |
-
----
-
-### @ModifyExpressionValue
-
-修改任意表达式的求值结果（方法返回值、字段读取值或常量），同样**可链式组合**，不会像 `@Redirect` 那样破坏其他 mod。
-
-```java
-// 场景：修改 BuildPlan 或 Building 判定逻辑中读取的 health 上限 / 返回值
-@ModifyExpressionValue(
-    method = "updateTile()V",
-    at = @At(value = "INVOKE", target = "Lmindustry/world/blocks/power/PowerGraph;getSatisfaction()F")
-)
-private float boostSatisfaction(float original) {
-    return Math.min(1f, original * 1.2f);
-}
-```
-
-| 要点 | 说明 |
-|------|------|
-| 参数签名 | 接收原表达式的结果值，返回修改后的同类型值 |
-| 适用场景 | 修改 `INVOKE` 返回值、`FIELD`（`GETFIELD` / `GETSTATIC`）读取值或 `CONSTANT` |
-| 兼容性 | 多个 mod 可按顺序依次对结果进行加工 |
-
----
-
-### @ModifyReturnValue
-
-更简洁地修改目标方法的返回值，无需编写 `CallbackInfoReturnable<T>` 和 `cancellable = true`。
-
-```java
-// 场景：修改某个方块或单位的最终返回值
-@ModifyReturnValue(method = "canBreak(Lmindustry/world/Tile;)Z", at = @At("RETURN"))
-private boolean preventBreak(boolean original) {
-    return original && !this.isProtected();
-}
-```
-
-| 要点 | 说明 |
-|------|------|
-| 参数签名 | 首位接收原返回值，返回修改后的同类型值（也支持搭配 `@Local` / `@Share`） |
-| 常用 `@At` | `"RETURN"`（每个返回点）或 `"TAIL"`（仅最后一个返回点） |
-| 与 `@Inject` 对比 | 语义更聚焦，避免误调 `ci.cancel()` 或漏写 `setReturnValue()` |
-
----
-
-### @WrapWithCondition
-
-为 **void 方法调用**或**字段写入**添加条件守卫：回调返回 `true` 时执行原操作，返回 `false` 时跳过。支持多 mod 链式组合（任一返回 `false` 即跳过）。
-
-```java
-// 场景：满足条件时跳过某个 void 效果或状态写入
-@WrapWithCondition(
-    method = "update()V",
-    at = @At(value = "INVOKE", target = "Lmindustry/entities/Effect;at(FF)V")
-)
-private boolean shouldSpawnEffect(Effect effect, float x, float y) {
-    return !this.suppressEffects;  // 返回 false 时跳过 effect.at(x, y)
-}
-```
-
-| 要点 | 说明 |
-|------|------|
-| 适用范围 | 仅限返回值类型为 `void` 的 `INVOKE` 或写入操作（`PUTFIELD` / `PUTSTATIC`） |
-| 返回类型 | 必须返回 `boolean`（`true` = 执行，`false` = 跳过） |
-
----
-
-### @ModifyReceiver
-
-替换方法调用或字段访问的**接收者对象**（即 `a.foo()` 中的 `a`），无需重写整个调用。
-
-```java
-// 场景：将某个方法的调用接收者重定向到另一个实例
-@ModifyReceiver(
-    method = "draw()V",
-    at = @At(value = "INVOKE", target = "Larc/graphics/g2d/TextureRegion;width()I")
-)
-private TextureRegion swapRegion(TextureRegion original) {
-    return this.overrideRegion != null ? this.overrideRegion : original;
-}
-```
-
-| 要点 | 说明 |
-|------|------|
-| 参数签名 | 接收原接收者实例，返回同类型的接收者实例 |
-| 适用范围 | 实例方法调用（`INVOKE`）或实例字段访问（`FIELD`） |
-
----
-
-### @WrapMethod
-
-安全地**包装整个目标方法体**，效果类似 `@Overwrite`，但具备**可链式组合**能力：多个 mod 可以同时对同一个方法进行前置、后置或异常捕获处理。
-
-```java
-// 场景：在不覆盖原实现的前提下包裹整个 updateTile()
-@WrapMethod(method = "updateTile()V")
-private void wrapUpdateTile(Operation<Void> original) {
-    long start = System.nanoTime();
-    try {
-        original.call();
-    } finally {
-        this.lastTickNanos = System.nanoTime() - start;
-    }
-}
-```
-
-| 要点 | 说明 |
-|------|------|
-| 参数签名 | 与目标方法参数相同，末尾追加 `Operation<返回类型> original` |
-| 与 `@Overwrite` 对比 | `@Overwrite` 会直接丢弃原方法并导致 mod 冲突；`@WrapMethod` 支持多 mod 安全叠加 |
-
----
-
-### @Local
-
-MixinExtras 提供的局部变量捕获糖（Parameter Sugar），用于直接在注入回调参数中**按类型/名称/索引声明需要捕获的局部变量**。
-
-```java
-// 场景：直接捕获目标方法中的 Tile 与 Team 局部变量
-@Inject(
-    method = "build(Lmindustry/world/Tile;)V",
-    at = @At(value = "INVOKE", target = "Lmindustry/world/Tile;setBlock(Lmindustry/world/Block;)V")
-)
-private void onSetBlock(
-    CallbackInfo ci,
-    @Local Tile tile,                      // 按类型唯一匹配
-    @Local(argsOnly = true) Tile argTile,  // 仅从方法参数中匹配
-    @Local(ordinal = 0) int count          // 同类型存在多个时按序指定
-) {
-    // 直接使用 tile / count
-}
-```
-
-| 参数 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `argsOnly()` | `boolean` | `false` | 仅在目标方法参数中查找 |
-| `ordinal()` | `int` | `-1` | 同类型局部变量的出现序号（从 `0` 开始） |
-| `name()` | `String[]` | `{}` | 局部变量名（依赖调试信息） |
-| `index()` | `int` | `-1` | 显式 LVT 槽位索引 |
-| `print()` | `boolean` | `false` | 在日志中打印该注入点所有可用局部变量，辅助定位 |
-
-**与传统 `LocalCapture` 的核心区别**：
-- `LocalCapture.CAPTURE_FAILHARD` 要求按字节码 LVT 顺序**把注入点之前的全部局部变量一个不漏地列在参数表里**，一旦 Mindustry 更新或其他 mod 插入了临时变量就会签名失配崩溃。
-- `@Local` **只声明你真正用到的那几个变量**，不受无关变量增删影响，可与 `@Inject`、`@ModifyReturnValue`、`@WrapOperation` 等绝大多数注入器配合使用。
-
----
-
-### @Share
-
-在**同一个目标方法内的多个注入回调之间共享状态**，避免在目标类上添加额外的 `@Unique` 实例字段（尤其适合静态方法或需要线程隔离的临时状态）。
-
-```java
-// 使用 LocalRef<T> / LocalIntRef / LocalBooleanRef 等引用包装类
-@Inject(method = "damage(F)V", at = @At("HEAD"))
-private void captureBefore(float amount, CallbackInfo ci, @Share("prevHealth") LocalFloatRef prevHealth) {
-    prevHealth.set(this.health);
-}
-
-@Inject(method = "damage(F)V", at = @At("TAIL"))
-private void logAfter(float amount, CallbackInfo ci, @Share("prevHealth") LocalFloatRef prevHealth) {
-    float delta = prevHealth.get() - this.health;
-    // 读取本次 damage 调用中实际扣除的血量
-}
-```
-
-常用共享引用类型（位于 `com.llamalad7.mixinextras.sugar.ref`）：
-- 对象引用：`LocalRef<T>`
-- 原始类型：`LocalBooleanRef`、`LocalByteRef`、`LocalCharRef`、`LocalShortRef`、`LocalIntRef`、`LocalLongRef`、`LocalFloatRef`、`LocalDoubleRef`
-
-> `@Share` 参数的 `value` 字符串作为共享槽位的唯一标识（同一 Mixin 类内生效，跨 Mixin 共享可使用 `namespace`）。
-
----
-
-### @Definition + @Expression
-
-使用**接近 Java 源码的语义化表达式**来定位注入点，替代脆弱且可读性差的 `ordinal = 2` 指令计数。需要配合 `@At("MIXINEXTRAS:EXPRESSION")` 使用。
-
-```java
-// 场景：精准定位 `this.health < this.maxHealth * 0.5f` 表达式
-@Definition(id = "health", field = "Lmindustry/gen/Unit;health:F")
-@Definition(id = "maxHealth", field = "Lmindustry/gen/Unit;maxHealth:F")
-@Expression("this.health < this.maxHealth * 0.5")
-@ModifyExpressionValue(method = "update()V", at = @At("MIXINEXTRAS:EXPRESSION"))
-private boolean modifyLowHealthCheck(boolean original) {
-    return original || this.forceLowHealth();
-}
-```
-
-也可以配合 `id` / `method` / `type` 匹配方法调用或类型转换：
-
-```java
-@Definition(id = "team", method = "Lmindustry/gen/Unit;team()Lmindustry/game/Team;")
-@Definition(id = "derelict", field = "Lmindustry/game/Team;derelict:Lmindustry/game/Team;")
-@Expression("this.team() == derelict")
-@ModifyExpressionValue(method = "update()V", at = @At("MIXINEXTRAS:EXPRESSION"))
-private boolean treatAsDerelict(boolean original) {
-    return original;
-}
-```
-
-| 注解 | 说明 |
-|------|------|
-| `@Definition` | 为表达式中的标识符绑定目标（`field`、`method`、`type`、`local`），可重复标注 |
-| `@Expression` | 编写语义化字节码匹配表达式（如 `"a + b"`、`"foo(?, 1)"`、`"this.x == null"`） |
-| `@At("MIXINEXTRAS:EXPRESSION")` | 指示注入器使用上述 `@Expression` 的匹配结果作为注入点 |
-
----
 
 *本文档基于 [经过修改的 SpongePowered Mixin](https://github.com/MDTCopper/Mixin) 源码（`org.spongepowered.asm.mixin` 包）、参考[SpongePowered Mixin Wiki](https://github.com/SpongePowered/Mixin/wiki) 和 [Fabric Wiki 中的 Mixin 章节](https://wiki.fabricmc.net/zh_cn:tutorial:mixin_examples)，由AI以实例驱动的文风生成。*

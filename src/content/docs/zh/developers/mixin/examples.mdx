@@ -11,7 +11,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## Copper 实战示例
 
-### 统一配置 JSON（V1）+ `access` 配合 `smelter`
+### 统一配置 JSON V1 与 `access` 配合 `smelter`
 
 使用 `access` 放宽成员访问权限、使用 `options.mixin` 配置 Mixin 行为，并配合 [`copper.smelter`](/zh/developers/smelter/) 在编译期自动完成访问拓宽与 `@Mixin` 接口注入：
 
@@ -53,7 +53,7 @@ import { Aside } from '@astrojs/starlight/components';
 boolean fogEnabled = Vars.renderer.fog;
 ```
 
-### 使用 MixinExtras（`@WrapOperation` / `@ModifyExpressionValue` / `@Local`）
+### 使用 MixinExtras
 
 Copper 内置 **MixinExtras `0.5.4`**（零额外依赖）。多模组共存时，优先使用下列写法替代容易冲突的 `@Redirect` 与脆弱的 `LocalCapture`：
 
@@ -88,9 +88,9 @@ private void inspectLocal(CallbackInfo ci, @Local(ordinal = 0) int count) {
 }
 ```
 
-### 枚举扩展（Enum Extension）
+### 枚举扩展
 
-直接用 Java `enum` 编写 `@Mixin`，向现有枚举追加新常量（详见[注解参考 · 扩展枚举类](/zh/developers/mixin/reference/#扩展枚举类enum-extension)）：
+直接用 Java `enum` 编写 `@Mixin`，向现有枚举追加新常量（详见[注解参考 · 扩展枚举类](/zh/developers/mixin/reference/#扩展枚举类)）：
 
 ```java
 @Mixin(TargetEnum.class)
@@ -111,7 +111,7 @@ public enum MyEnumExtension {
 
 ### 运行时 `constraints` 与命名空间 `tokenProviders`
 
-通过 `options.mixin.tokenProviders` 注册的 `IEnvironmentTokenProvider` 会自动挂载到当前模组 ID 对应的命名空间下，配合内置 `CopperTokenProvider` 全局 Token 实现运行时安全校验（详见[注解参考 · 运行时约束](/zh/developers/mixin/reference/#运行时约束constraints-与-token-provider)）：
+通过 `options.mixin.tokenProviders` 注册的 `IEnvironmentTokenProvider` 会自动挂载到当前模组 ID 对应的命名空间下，配合内置 `CopperTokenProvider` 全局 Token 实现运行时安全校验（详见[注解参考 · 运行时约束](/zh/developers/mixin/reference/#运行时约束与-token-provider)）：
 
 ```java
 public class MyTokenProvider implements IEnvironmentTokenProvider {
@@ -497,7 +497,7 @@ private void injected(CallbackInfoReturnable<Integer> cir) {
 ## 重定向一个方法调用
 
 <Aside type="tip" title="多模组兼容建议">
-	下面三个 `@Redirect` 示例仅展示传统写法。多模组共存时，建议优先改用内置 MixinExtras 的 `@WrapOperation` 或 `@ModifyExpressionValue`（见上文[使用 MixinExtras](#使用-mixinextraswrapoperation--modifyexpressionvalue--local)）。
+	下面三个 `@Redirect` 示例仅展示传统写法。多模组共存时，建议优先改用内置 MixinExtras 的 `@WrapOperation` 或 `@ModifyExpressionValue`（见上文[使用 MixinExtras](#使用-mixinextras)）。
 </Aside>
 
 Mixin:

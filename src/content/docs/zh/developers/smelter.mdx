@@ -69,7 +69,7 @@ smelter {
   - `com.github.Anuken.Mindustry:core:<gameVersion>`（仅当设置了 `gameVersion`）
   - `com.github.Anuken.Arc:arc-core:<gameVersion>`（仅当设置了 `gameVersion` 且 `includeArc = true`）
 - 添加 `annotationProcessor` 依赖：`com.github.MDTCopper:Mixin:<mixinVersion>:processor`。
-- 在独立内部配置 `smelterLoader`（`transitive = false`，按需解析）中登记 `com.github.MDTCopper.loader:standalone:<loaderVersion>`——该依赖**仅**供 `runClient` / `runServer` 启动独立加载器（含 `copper.standalone.Launcher`、热重载代理与内置 `core-mod.jar`），不会进入 `compileClasspath` 或模组产物，只执行 `build` 时也不会触发下载。
+- 在独立内部配置 `smelterLoader`（`transitive = false`，按需解析）中登记 `com.github.MDTCopper.loader:standalone:<loaderVersion>`：该依赖**仅**供 `runClient` / `runServer` 启动独立加载器（含 `copper.standalone.Launcher`、热重载代理与内置 `core-mod.jar`），不会进入 `compileClasspath` 或模组产物，只执行 `build` 时也不会触发下载。
 - 配置 `jar` 任务：将 `smelterInclude` 中的依赖解压合并进产物 Jar（自动排除 `META-INF/*.SF`、`META-INF/*.DSA`、`META-INF/*.RSA` 与 `module-info.class`），并将项目根目录的 `copper.mod.json`、`copper.mod.hjson` 与 `icon.png` 打入 Jar；重复策略为 `DuplicatesStrategy.EXCLUDE`。
 
 ## `smelter { ... }` 配置参考

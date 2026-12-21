@@ -25,7 +25,7 @@ import { Aside } from '@astrojs/starlight/components';
 - [访问器与调用器注解](#访问器与调用器注解)
 - [注入注解](#注入注解)
 - [注入辅助注解](#注入辅助注解)
-- [运行时约束（constraints 与 Token Provider）](#运行时约束constraints-与-token-provider)
+- [运行时约束与 Token Provider](#运行时约束与-token-provider)
 - [回调与参数类](#回调与参数类)
 - [At 注入点类型速查](#at-注入点类型速查)
 
@@ -76,7 +76,7 @@ public class ObfuscatedMixin {
 
 #### Mixin 类的 `extends` 和 `implements` 语义
 
-在理解后续注解之前，需要先明确一条关键规则——Mixin 类自身的 `extends` 和 `implements` 如何作用于目标类（[官方 wiki 原文](https://github.com/SpongePowered/Mixin/wiki/Introduction-to-Mixins---Understanding-Mixin-Architecture#4-only-you-mixins-can-save-mankind)）：
+在理解后续注解之前，需要先明确一条关键规则：Mixin 类自身的 `extends` 和 `implements` 如何作用于目标类（[官方 wiki 原文](https://github.com/SpongePowered/Mixin/wiki/Introduction-to-Mixins---Understanding-Mixin-Architecture#4-only-you-mixins-can-save-mankind)）：
 
 **`implements`**：Any interfaces declared on the mixin are applied to the target class. Mixin 类直接 `implements` 的接口会被添加到目标类上。
 
@@ -103,7 +103,7 @@ public abstract class MyMixin extends BaseEntity {
 </Aside>
 
 
-#### 扩展枚举类（Enum Extension）
+#### 扩展枚举类
 
 Copper Mixin 原生支持直接用枚举类编写 `@Mixin`，向现有的 Java `enum` 追加新常量。Mixin 会在应用时自动将目标枚举的构造函数视为隐式 `@Shadow`，并更新 `$VALUES`、`values()` 与 `valueOf()`；若需在自定义常量初始化逻辑中获取当前枚举序号，可使用 `MixinIntrinsics.currentEnumOrdinal()`。
 
@@ -157,7 +157,7 @@ public abstract class MyMixin {
 
 **结果**：Mixin 应用后，`this.health` 和 `this.onDeath()` 直接访问目标类的私有成员，就像它们本来就是 Mixin 的一部分。
 
-#### prefix —— 解决"同名不同返回类型"的编译冲突
+#### prefix：解决"同名不同返回类型"的编译冲突
 
 ```java
 // 问题场景：目标类有个 void doStuff()，Mixin 也想叫 doStuff() 但返回 int
@@ -183,7 +183,7 @@ public int doStuff() {
 @Shadow(prefix = "myPrefix$") abstract void myPrefix$someMethod(int a, int b);
 ```
 
-#### aliases —— 当目标成员名称不确定时
+#### aliases：当目标成员名称不确定时
 
 ```java
 // 场景：目标类的这个私有字段在不同编译器版本下名字不同
@@ -203,7 +203,7 @@ private int someSyntheticField;
 
 ### @Overwrite
 
-完全覆写目标类的某个方法。主要用于**混淆环境**——告诉注解处理器"这个方法是用来覆写目标的，请加入混淆映射表"。
+完全覆写目标类的某个方法。主要用于**混淆环境**，告诉注解处理器"这个方法是用来覆写目标的，请加入混淆映射表"。
 
 ```java
 // 场景：目标类有一个 public void tick()，需要完全替换其实现
@@ -233,7 +233,7 @@ public class MyMixin {
 }
 ```
 
-#### aliases —— 目标方法名不确定时
+#### aliases：目标方法名不确定时
 
 ```java
 // 目标类的这个方法可能叫 doUpdate 或 updateEntity
@@ -246,7 +246,7 @@ private void privateHelper() {
 
 | 参数 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `constraints()` | `String` | `""` | 运行时约束表达式，详见[运行时约束（constraints 与 Token Provider）](#运行时约束constraints-与-token-provider) |
+| `constraints()` | `String` | `""` | 运行时约束表达式，详见[运行时约束（constraints 与 Token Provider）](#运行时约束与-token-provider) |
 | `aliases()` | `String[]` | `{}` | 别名，仅用于**私有**方法 |
 | `remap()` | `boolean` | `false` | 是否参与混淆映射 |
 
@@ -422,7 +422,7 @@ public class MyMixin {
 
 处理"接口软实现方法是否覆写已有方法"的微妙场景。
 
-#### 场景1：displace=false（默认）—— 不覆盖已有的
+#### 场景1：displace=false 默认不覆盖已有的
 
 ```java
 // 背景：Mixin 需要给目标类添加 SomeInterface 接口
@@ -441,7 +441,7 @@ public String soft$getDisplayName() {
 - **目标类已有 getDisplayName()**：Mixin 中的 `soft$getDisplayName()` **不会**被合并到目标。目标类直接通过 `SomeInterface` 继承自有的 `getDisplayName()`。
 - **目标类没有 getDisplayName()**：Mixin 的方法去掉前缀后被合并，代理 Shadow 调用。
 
-#### 场景2：displace=true —— 替换但保留原始调用
+#### 场景2：displace=true 替换但保留原始调用
 
 ```java
 // 目标类已有 getDisplayName() 返回 "Player"
@@ -470,13 +470,13 @@ public String soft$getDisplayName() {
 
 ### @Implements / @Interface
 
-`@Implements` 和直接 `implements` 对目标类的效果完全相同——都让目标类获得接口。官方 wiki 明确指出：soft implementation provides **exactly the same capabilities** as having a mixin directly implement an interface。区别在于 `@Implements` 额外提供了 `prefix`、`remap`、`unique` 等控制能力。
+`@Implements` 和直接 `implements` 对目标类的效果完全相同，都让目标类获得接口。官方 wiki 明确指出：soft implementation provides **exactly the same capabilities** as having a mixin directly implement an interface。区别在于 `@Implements` 额外提供了 `prefix`、`remap`、`unique` 等控制能力。
 
-> **"软实现"（soft implementation）**：目标类在源码层面并没有声明该接口，而是由 Mixin 在字节码层面织入 `implements` 子句——运行时可 `instanceof` 该接口并拥有对应方法。这和 Java 原生编译时的"硬实现"相对。无论通过 `implements` 关键字还是 `@Implements` 注解，都是"软实现"。
+> **"软实现"（soft implementation）**：目标类在源码层面并没有声明该接口，而是由 Mixin 在字节码层面织入 `implements` 子句，运行时可 `instanceof` 该接口并拥有对应方法。这和 Java 原生编译时的"硬实现"相对。无论通过 `implements` 关键字还是 `@Implements` 注解，都是"软实现"。
 
 #### 什么时候需要 `@Implements` 而非直接 `implements`？
 
-[官方 wiki](https://github.com/SpongePowered/Mixin/wiki/Introduction-to-Mixins---Resolving-Method-Signature-Conflicts) 给出的典型场景：目标类的父类中已有同名同参方法，但**返回类型与接口要求的不同**——JVM 支持这种重载但 Java 语言不允许，直接 `implements` 无法编译。
+[官方 wiki](https://github.com/SpongePowered/Mixin/wiki/Introduction-to-Mixins---Resolving-Method-Signature-Conflicts) 给出的典型场景：目标类的父类中已有同名同参方法，但**返回类型与接口要求的不同**，JVM 支持这种重载但 Java 语言不允许，直接 `implements` 无法编译。
 
 **场景1：返回类型冲突**
 
@@ -665,11 +665,11 @@ public abstract class MixinEntityPlayer extends EntityLiving {
 }
 ```
 
-`MixinEntityPlayer extends EntityLiving`，而 `onTick()` 是 `MixinEntityLiving` 注入到 `EntityLiving` 的。由于 `MixinEntityPlayer` 并不直接 `extends MixinEntityLiving`，Java 编译器不知道 `onTick()` 的存在——`@Override` 会报错，`@SoftOverride` 告诉 Mixin："目标类的父类链中确实有这个方法（是其他 Mixin 注入的），允许覆盖。"
+`MixinEntityPlayer extends EntityLiving`，而 `onTick()` 是 `MixinEntityLiving` 注入到 `EntityLiving` 的。由于 `MixinEntityPlayer` 并不直接 `extends MixinEntityLiving`，Java 编译器不知道 `onTick()` 的存在，`@Override` 会报错，`@SoftOverride` 告诉 Mixin："目标类的父类链中确实有这个方法（是其他 Mixin 注入的），允许覆盖。"
 
-`super.onTick()` 的调用由 Mixin 通过 **imaginary super** 机制处理——Mixin 会找到目标类父类链中由其他 Mixin 注入的该方法，将调用重定向到正确的位置。
+`super.onTick()` 的调用由 Mixin 通过 **imaginary super** 机制处理，Mixin 会找到目标类父类链中由其他 Mixin 注入的该方法，将调用重定向到正确的位置。
 
-#### 验证规则（源码 `MixinTargetContext.validateMethod`）
+#### 验证规则
 
 | 规则 | 说明 |
 |------|------|
@@ -728,7 +728,7 @@ public interface TargetAccessor {
 @Accessor("health")  int grabHealth();  // 显式指定字段名
 ```
 
-#### Accessor Mixin（仅含 @Accessor 和 @Invoker 的纯接口 Mixin）
+#### Accessor Mixin 纯接口模式
 
 ```java
 @Mixin(TargetClass.class)
@@ -823,7 +823,7 @@ Copper Mixin 原生内置了 **MixinExtras `0.5.4`**（无需额外依赖）。�
 
 在所有注解中**使用频率最高**。在目标方法的特定位置注入回调（一段自定义代码）。
 
-#### 基础：注入到方法开头（HEAD）
+#### 基础：注入到方法开头 HEAD
 
 Mixin：
 ```java
@@ -843,7 +843,7 @@ public void foo() {
 }
 ```
 
-#### 注入到方法末尾（TAIL）
+#### 注入到方法末尾 TAIL
 
 Mixin：
 ```java
@@ -867,7 +867,7 @@ public void foo() {
 
 TAIL vs RETURN 的关键区别：TAIL 只在最后一个 return 之前注入一次；RETURN 在**每一个** return 之前注入。
 
-#### 注入到每个返回之前（RETURN）
+#### 注入到每个返回之前 RETURN
 
 Mixin：
 ```java
@@ -891,7 +891,7 @@ public void foo() {
 }
 ```
 
-#### 注入到方法调用之前（INVOKE）
+#### 注入到方法调用之前 INVOKE
 
 Mixin：
 ```java
@@ -913,7 +913,7 @@ public void foo() {
 }
 ```
 
-#### 注入到方法调用之后（INVOKE + shift=AFTER）
+#### 注入到方法调用之后 INVOKE 与 shift=AFTER
 
 Mixin：
 ```java
@@ -961,7 +961,7 @@ public void foo() {
 
 > `by` 可以为负数。建议不要超过 ±3，超过用 `@Slice` 代替。
 
-#### 可取消的注入（cancellable = true）
+#### 可取消的注入
 
 返回 void 的方法：
 ```java
@@ -1003,7 +1003,7 @@ public int foo() {
 }
 ```
 
-#### 修改返回值（RETURN + cancellable）
+#### 修改返回值
 
 Mixin：
 ```java
@@ -1147,7 +1147,7 @@ private void onLambda(CallbackInfo ci) {
 
 lambda 方法就是目标类里的一个普通方法，`method = "lambda$foo$0"` 直接按名字匹配即可（方法名中的 `$` 无需转义）。
 
-**关键坑：方法名不稳定**。`lambda$foo$0` 的序号 `$0` 取决于 lambda 在外层方法中的位置——前面再插一个 lambda，它就变成 `lambda$foo$1`。混淆环境下名字更不可控。稳妥写法是加 `@Dynamic` 提供上下文，用 `aliases` 兜底不同编译产物的名字，并设 `require = 0` 让匹配失败时静默跳过：
+**关键坑：方法名不稳定**。`lambda$foo$0` 的序号 `$0` 取决于 lambda 在外层方法中的位置，前面再插一个 lambda，它就变成 `lambda$foo$1`。混淆环境下名字更不可控。稳妥写法是加 `@Dynamic` 提供上下文，用 `aliases` 兜底不同编译产物的名字，并设 `require = 0` 让匹配失败时静默跳过：
 
 ```java
 @Dynamic("Lambda in foo() generated by javac")
@@ -1412,7 +1412,7 @@ public void foo() {
 }
 ```
 
-#### 模式4：字段重定向 —— 四种 OPCODE 的完整签名
+#### 模式4：字段重定向与四种 OPCODE 签名
 
 | OPCODE | 处理器签名 |
 |--------|-----------|
@@ -1421,7 +1421,7 @@ public void foo() {
 | `PUTSTATIC` (写静态字段) | `private static void setFieldValue(FieldType value)` |
 | `PUTFIELD` (写实例字段) | `private void setFieldValue(OwnerType owner, FieldType value)` |
 
-#### 模式5：重定向对象创建（new）
+#### 模式5：重定向对象创建
 
 目标代码：
 ```java
@@ -1771,7 +1771,7 @@ private int injected(int value) {
 }
 ```
 
-#### 修改零值比较（expandZeroConditions）
+#### 修改零值比较
 
 ```java
 // 源代码: if (x >= 0) { ... }
@@ -1846,7 +1846,7 @@ private int injected(int value) {
 | `AFTER` | 往后偏移 1 条指令 |
 | `BY` | 按 `by` 参数偏移 |
 
-#### unsafe —— 构造器中安全注入
+#### unsafe：构造器中安全注入
 
 ```java
 // 默认情况下很多注入点不能在构造函数中使用（出于安全考虑）
@@ -1977,7 +1977,7 @@ private void injected(CallbackInfo ci) { }
 @Constant(intValue = 1, slice = "afterInit")
 ```
 
-#### expandZeroConditions —— 零值比较的特殊处理
+#### expandZeroConditions：零值比较的特殊处理
 
 Java 源码 `if (x > 0)` 可能被编译为 `IFLE`（if less or equal）指令而非 `LDC 0`。捕获它：
 
@@ -2030,7 +2030,7 @@ private void injected(CallbackInfo ci) { }
 
 #### 用 id 定义可复用描述符
 
-`@Desc` 可以写在 Mixin 类或方法上，通过 `id` 被多处引用，id 不区分大小写。也支持**隐式坐标**（implicit coordinates）——省略 id，让 Mixin 根据消费者位置自动搜索匹配的 `@Desc`。
+`@Desc` 可以写在 Mixin 类或方法上，通过 `id` 被多处引用，id 不区分大小写。也支持**隐式坐标**（implicit coordinates），省略 id，让 Mixin 根据消费者位置自动搜索匹配的 `@Desc`。
 
 ```java
 // 在类上定义一个带 id 的 @Desc
@@ -2043,7 +2043,7 @@ abstract class MyMixin {
 }
 ```
 
-隐式坐标用法——`target = "@Desc"` 不带参数，Mixin 从消费者（`@At`）的坐标 `"at"` 开始向上搜索：
+隐式坐标用法：`target = "@Desc"` 不带参数，Mixin 从消费者（`@At`）的坐标 `"at"` 开始向上搜索：
 
 ```java
 @Desc(id = "at", value = "theMethodName", args = {String.class}, ret = boolean.class)
@@ -2051,9 +2051,9 @@ abstract class MyMixin {
 private void handler(CallbackInfo ci) { }
 ```
 
-#### min / max —— 控制匹配次数的上下限
+#### min / max：控制匹配次数的上下限
 
-`min` 和 `max` 限定选择器在目标方法体中**匹配到的指令条数**。当 `@Desc` 用于匹配**方法调用或字段访问**（`@At.desc`）时才有意义——匹配类成员时只有"存在/不存在"两种可能，min/max 设成 0 或 1 以外的值没有意义。
+`min` 和 `max` 限定选择器在目标方法体中**匹配到的指令条数**。当 `@Desc` 用于匹配**方法调用或字段访问**（`@At.desc`）时才有意义，匹配类成员时只有"存在/不存在"两种可能，min/max 设成 0 或 1 以外的值没有意义。
 
 | 设置 | 含义 | 不满足时 |
 |------|------|---------|
@@ -2078,9 +2078,9 @@ if (matchCount < selector.getMinMatchCount()) throw ...;   // 不满足下限 �
 @At(value = "INVOKE", desc = @Desc(value = "init", ret = void.class, min = 1))
 ```
 
-#### @Next —— 链式调用匹配
+#### @Next：链式调用匹配
 
-`next` 将多个选择器串联成**指令序列匹配链**。首个 `@Desc` 匹配到一条指令后，Mixin 继续用 `next[0]` 匹配**紧接其后**的指令，`next[0]` 成功再用 `next[1]` 匹配，以此类推——整条链全部连续匹配才算命中。
+`next` 将多个选择器串联成**指令序列匹配链**。首个 `@Desc` 匹配到一条指令后，Mixin 继续用 `next[0]` 匹配**紧接其后**的指令，`next[0]` 成功再用 `next[1]` 匹配，以此类推，整条链全部连续匹配才算命中。
 
 这是 `ITargetSelector.next()` 的源码语义："Get the next target selector in this path. Called at recurse points in the subject in order to match against the child subject."
 
@@ -2107,7 +2107,7 @@ if (matchCount < selector.getMinMatchCount()) throw ...;   // 不满足下限 �
 
 如果任何一环断裂（如 `name()` 和 `build()` 之间没有 `value()`），整条链匹配失败，Mixin 继续从下一条指令重新尝试。
 
-每个 `@Next` 节点也有自己的 `min`/`max`，但在链式匹配中通常不设——每个递归点只应匹配一次。节点的 `name` 可省略，此时只按 `args` + `ret` 匹配（类似于不限制名称的匹配）。在链式匹配中使用 `ordinal` 时注意：`ordinal` 选择的是**整条链**匹配到的第 N 个实例，而不是单个节点。
+每个 `@Next` 节点也有自己的 `min`/`max`，但在链式匹配中通常不设，每个递归点只应匹配一次。节点的 `name` 可省略，此时只按 `args` + `ret` 匹配（类似于不限制名称的匹配）。在链式匹配中使用 `ordinal` 时注意：`ordinal` 选择的是**整条链**匹配到的第 N 个实例，而不是单个节点。
 
 `@Desc` 参数：
 
@@ -2327,7 +2327,7 @@ private Object getFieldValue(SomeClass owner) {
 
 ---
 
-## 运行时约束（constraints 与 Token Provider）
+## 运行时约束与 Token Provider
 
 `constraints` 是一种**运行时安全网**：它在 Mixin 应用时从环境获取 token 值，与声明的范围比较，不满足就抛 `ConstraintViolationException`，阻止 Mixin 应用。该参数通用于 `@Overwrite`、`@Inject`、`@Redirect`、`@ModifyArg`、`@ModifyArgs`、`@ModifyVariable`、`@ModifyConstant` 以及内置 MixinExtras 注入器。
 
@@ -2348,7 +2348,7 @@ private Object getFieldValue(SomeClass owner) {
 | `TOKEN(a+d)` | 值在 `[a, a + d]` 范围内（基数 + 偏移） |
 | `A(...);B(...)` | 多个约束组合，全部满足（AND） |
 
-### 内置全局 Token（`CopperTokenProvider`）
+### 内置全局 Token
 
 CopperLoader 通过内置的 `CopperTokenProvider` 直接提供以下运行时约束 token，开箱即用：
 
@@ -2358,7 +2358,7 @@ CopperLoader 通过内置的 `CopperTokenProvider` 直接提供以下运行时�
 | `GAME_NUMBER` | Mindustry 大版本号 | `7`、`8` |
 | `GAME_BUILD` / `MINDUSTRY` | Mindustry 构建号 | `159`、`160`、`27928` |
 | `LOADER` | CopperLoader 数值版本（按 `major * 10000 + minor * 100 + patch` 编码） | `0.2.0` → `200` |
-| `CLIENT` / `SERVER` / `DESKTOP` | 端侧布尔值（`1` 表示命中，`0` 表示未命中） | `1`、`0` |
+| `CLIENT` / `SERVER` | 端侧布尔值（`1` 表示命中，`0` 表示未命中） | `1`、`0` |
 
 **实例**：
 
@@ -2380,7 +2380,7 @@ public void renderOverlay() { }
 private void onNewLoader(CallbackInfo ci) { }
 ```
 
-### 自定义 Token Provider（命名空间隔离）
+### 自定义 Token Provider
 
 除了内置的 `CopperTokenProvider`，模组可以声明式地注册自定义 Token Provider。Copper Loader 会自动将其挂载到**当前模组 ID 对应的命名空间**下，避免不同模组之间的同名 Token 冲突。
 
@@ -2401,7 +2401,7 @@ public class MyTokenProvider implements IEnvironmentTokenProvider {
 }
 ```
 
-2. **在 Mixin 配置 JSON 中声明**：通过 `options.mixin.tokenProviders` 指定实现类的全限定名列表（详见[Mixin 配置 JSON 详解](/zh/developers/mixin/config/#options可选)）。
+2. **在 Mixin 配置 JSON 中声明**：通过 `options.mixin.tokenProviders` 指定实现类的全限定名列表（详见[Mixin 配置 JSON 详解](/zh/developers/mixin/config/#options)）。
 
 ```json
 "options": {

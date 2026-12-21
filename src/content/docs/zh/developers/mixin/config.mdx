@@ -88,7 +88,7 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
 // 实际类：example.examplemod.patch.impl.MyPatch
 ```
 
-### `mixins`（可选）
+### `mixins`
 
 支持三种写法：
 
@@ -108,7 +108,7 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
    }
    ```
 
-3. **按运行端（side）划分的对象**：键为 `common`、`client`、`server`、`desktop`、`android`；每个键的值同样支持单个类名字符串、类名数组或版本过滤对象：
+3. **按运行端（side）划分的对象**：键为 `common`、`client`、`server`；每个键的值同样支持单个类名字符串、类名数组或版本过滤对象：
 
    ```json
    "mixins": {
@@ -117,25 +117,22 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
        "<159": "BackportPatch"
      },
      "client": ["ClientPatch"],
-     "desktop": "DesktopOnlyPatch",
-     "server": ["ServerOnlyPatch"],
-     "android": ["AndroidOnlyPatch"]
+     "server": ["ServerOnlyPatch"]
    }
    ```
 
-#### 运行端（Side）检测规则
+#### 运行端检测规则
 
 | 运行环境 | 激活的端键 |
 | -------- | ---------- |
-| `Desktop` | `["client", "desktop"]`（以及 `common`） |
+| `Desktop` | `["client"]`（以及 `common`） |
 | `Server` | `["server"]`（以及 `common`） |
-| `Android`（未来） | `["client", "android"]`（以及 `common`） |
 
 #### 版本过滤合并行为
 
 1. 加载器取目标的版本号（例如游戏版本 `v8 159.7` 或其他模组的 SemVer 版本）；
 2. 先按当前运行端选出激活的端键（`common` + 端专属键）；
-3. 逐条把版本过滤器键进行匹配——目标为游戏本体时使用[游戏版本过滤器](/zh/developers/versions/#游戏版本与游戏版本过滤器)，目标为其他模组时使用 [SemVer 过滤器](/zh/developers/versions/#semver-过滤器表达式语法)；
+3. 逐条把版本过滤器键进行匹配：目标为游戏本体时使用[游戏版本过滤器](/zh/developers/versions/#游戏版本与游戏版本过滤器)，目标为其他模组时使用 [SemVer 过滤器](/zh/developers/versions/#semver-过滤器表达式语法)；
 4. **所有匹配**的条目被合并进一个数组（去重），作为最终生效的 Mixin 列表。
 
 **特殊键 `"*"`**：永远匹配，等价于"所有版本都应用"。
@@ -144,9 +141,9 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
 	使用 [`copper.smelter`](/zh/developers/smelter/) 插件时，Smelter 会自动扫描模组的 `@Mixin` 源码（`implements`）以及 `modCompileOnly` 依赖 JAR 中的 Mixin 字节码，在编译期将接口织入目标类，IDE 中可直接识别。
 </Aside>
 
-### `access`（可选）
+### `access`
 
-用于声明访问拓宽（类似 access widener / AT），包含三个数组字段，也支持按端（`common` / `client` / `server` / `desktop` / `android`）分组：
+用于声明访问拓宽（类似 access widener / AT），包含三个数组字段，也支持按端（`common` / `client` / `server`）分组：
 
 - `accessible`：使类、字段或方法变为 `public`
 - `extendable`：移除 `final`（类或方法），使其可被继承或覆写
@@ -174,7 +171,7 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
 
 **无需版本过滤**：当目标类/成员存在时自动应用；目标不存在时静默跳过。
 
-### `options`（可选）
+### `options`
 
 按子模块分组的选项对象：
 
@@ -207,7 +204,7 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
 ### 配置找到了但一个 Mixin 都没生效
 
 - 确认 `package` + 类名拼出的全限定名与实际类一致；
-- 确认运行端（`common`/`client`/`server`/`desktop`/`android`）与版本过滤器均匹配当前环境（用 `-d` 或 `--verbose` 查看，见[入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)）；
+- 确认运行端（`common`/`client`/`server`）与版本过滤器均匹配当前环境（用 `-d` 或 `--verbose` 查看，见[入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)）；
 - 确认目标 id 正确（`mindustry` 或模组 id）。
 
 ### 报 `failed to find mixin config in copper assets of mod A`

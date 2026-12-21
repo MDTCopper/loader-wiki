@@ -5,12 +5,12 @@ description: 用官方模板搭起 Copper 模组项目，构建、安装并在 I
 
 import { Steps, Aside, FileTree } from '@astrojs/starlight/components';
 
-本页从官方模板 [mod-template](https://github.com/MDTCopper/mod-template) 起步：把模板改成你自己的模组，构建出 Jar，最后在 IDEA 里直接断点调试。**不用从零手写工程**——构建脚本、示例主类与 Mixin、调试用的运行配置，模板里都配好了。
+本页从官方模板 [mod-template](https://github.com/MDTCopper/mod-template) 起步：把模板改成你自己的模组，构建出 Jar，最后在 IDEA 里直接断点调试。**不用从零手写工程**：构建脚本、示例主类与 Mixin、调试用的运行配置，模板里都配好了。
 
 ## 环境要求
 
 <Aside type="note" title="目前的 Java 支持范围是 17 到 27">
-	加载器**只支持 Java 17 到 27**。低于 17 会直接抛出 `UnsupportedClassVersionError` 起不来；高于 27 也不行——Mixin 解析标准库类时读的是运行中 JRE 的 modules，字节码版本随本机 JDK 走，而加载器内置的 ASM 只认到 Java 27 的类文件版本。这个范围写在 loader 仓库 `gradle.properties` 的 `javaVersionRange` 里，构建时连同版本号一起写进 Jar 内的 `version.properties`，随版本发布。
+	加载器**只支持 Java 17 到 27**。低于 17 会直接抛出 `UnsupportedClassVersionError` 起不来；高于 27 也不行，Mixin 解析标准库类时读的是运行中 JRE 的 modules，字节码版本随本机 JDK 走，而加载器内置的 ASM 只认到 Java 27 的类文件版本。这个范围写在 loader 仓库 `gradle.properties` 的 `javaVersionRange` 里，构建时连同版本号一起写进 Jar 内的 `version.properties`，随版本发布。
 </Aside>
 
 | 项目 | 要求 |
@@ -97,7 +97,7 @@ public class ExampleMod extends CopperMod {
 
 `registerPackets()` 之类的扩展方法都是可选的，用不到就删掉（见[主类与生命周期](/zh/developers/main-class/)）。`MyPatch` 是往 `Vars::finishLaunch` 注入一行日志的示例 Mixin：删掉它的同时，要一并删掉 `copper.mod.json` 里的 `mixins` 和 `res/assets/copper/mixins/`。
 
-## 构建配置（`copper.smelter`）
+## copper.smelter 构建配置
 
 Copper 提供官方 Gradle 插件 [smelter](https://github.com/MDTCopper/smelter)（插件 ID：`copper.smelter`），取代了以往手动编写的 `build.gradle` 样板代码、手动查询 `mixinVersion`、`downloadLoader`/`downloadMindustry`/`prepareDebug` 任务以及硬编码的 `.run/*.run.xml` 运行配置。完整 DSL 属性、任务、依赖配置与缓存机制见 [Smelter 构建插件](/zh/developers/smelter/)。
 
@@ -188,7 +188,7 @@ Smelter 会自动扫描模组自身的 Mixin 源码（`@Mixin` + `implements`）
 <Steps>
 1. **打断点。** 在 `src/` 里的模组代码上点一下断点。
 2. **以 Debug 方式运行 `runClient`（或 `runServer`）。** 首次运行会下载对应版本的加载器与游戏 Jar 到 `$GRADLE_USER_HOME/caches/smelter/`，随后自动启动游戏并挂载调试类路径。
-3. **改完再编译。** 改动后按 `Ctrl+F9` 重新编译，IDEA 提示 **Reload changed classes** 时确认，游戏里跑的立刻就是新代码——不用重启游戏，也不用重新打包。
+3. **改完再编译。** 改动后按 `Ctrl+F9` 重新编译，IDEA 提示 **Reload changed classes** 时确认，游戏里跑的立刻就是新代码，不用重启游戏，也不用重新打包。
 </Steps>
 
 几个要点：

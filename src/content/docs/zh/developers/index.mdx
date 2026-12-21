@@ -27,7 +27,7 @@ Copper 的模组模型由四层组成，请按顺序阅读：
 ### 元数据
 
 - **[快速开始](/zh/developers/getting-started/)**：从官方模板起一个项目，构建、安装并在 IDEA 里调试。先把一个最小模组跑起来。
-- **[Smelter 构建插件](/zh/developers/smelter/)**：`copper.smelter` Gradle 插件完整参考——DSL 配置、编译期 `access` 与 Mixin 接口自动注入、`validateCopperMod` 与 `runClient` / `runServer` 任务及全局缓存。
+- **[Smelter 构建插件](/zh/developers/smelter/)**：`copper.smelter` Gradle 插件完整参考，涵盖 DSL 配置、编译期 `access` 与 Mixin 接口自动注入、`validateCopperMod` 与 `runClient` / `runServer` 任务及全局缓存。
 - **[模组元数据](/zh/developers/mod-meta/)**：`copper.mod.json` / `copper.mod.hjson` 的完整语法。它与原版 `mod.hjson` 差异很大，**必读**。
 
 ### 主类与运行
@@ -38,7 +38,7 @@ Copper 的模组模型由四层组成，请按顺序阅读：
 
 ### 依赖与可见性
 
-- **[版本、依赖与冲突](/zh/developers/versions/)**：Copper 强化了版本控制——SemVer 表达式过滤器、字符串版本回退、显式冲突。**必读**。
+- **[版本、依赖与冲突](/zh/developers/versions/)**：Copper 强化了版本控制：SemVer 表达式过滤器、字符串版本回退、显式冲突。**必读**。
 - **[类隔离机制](/zh/developers/class-visibility/)**：Copper 的容器与类加载模型，以及 `exports` / `imports` 规则如何控制类可见性。
 
 ### Mixin
@@ -57,7 +57,7 @@ Copper 的模组模型由四层组成，请按顺序阅读：
 
 - **[加载器命令行](/zh/developers/cli/)**：直接运行桌面版加载器 Jar 的启动方式与完整参数参考。
 - **[启动报错](/zh/developers/startup-errors/)**：命令行启动时的报错对照与解决办法。
-- **[android-bridge 平台](/zh/developers/android-bridge/)**：Android 端的实现方式——在设备上起一个真 JVM 直接跑桌面版加载器与游戏，以及放弃 ART 路线的原因。
+- **[android-bridge 平台](/zh/developers/android-bridge/)**：Android 端的实现方式：在设备上起一个真 JVM 直接跑桌面版加载器与游戏，以及放弃 ART 路线的原因。
 
 ### 发布与分发
 

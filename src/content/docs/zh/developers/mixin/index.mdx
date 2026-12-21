@@ -18,25 +18,30 @@ Mixin 通过字节码注入直接修改目标类的行为，让上述需求成�
 
 ## Copper 的 Mixin 体系
 
-Copper 的 Mixin 体系由三部分组成：
+Copper 的 Mixin 引擎不是原版框架的简单移植，而是围绕 Mindustry 多容器模组加载场景构建的一套完整字节码转换体系：
 
-1. **Mixin 框架本体**（`org.spongepowered.asm.*`）：基于 SpongePowered Mixin 0.8.7 修改的版本（见[与 Minecraft Mixin 的差异](/zh/developers/mixin/copper-differences/)）；
-2. **加载器集成**：每个容器（模组/游戏）在初始化时启动 Mixin 引擎，按配置应用注入；
-3. **模组侧的配置**：通过 `copper.mod.json` 的 `mixins` 字段 + `assets/copper/` 下的配置文件声明注入内容。
+1. **深度改造的 Mixin 核心**（[`MDTCopper/Mixin`](https://github.com/MDTCopper/Mixin)）：基于 **SpongePowered Mixin 0.8.7** 改造，内置 **ASM 9.10.1**（支持 **Java 17–27**），主运行时**零 Guava 依赖**，移除了与 Minecraft 混淆/启动器相关的无用服务，所有注解默认 `remap = false`；
+2. **容器级 `MixinScope` 隔离**：全局仅运行一个 Mixin 引擎，但不同目标容器（`mindustry` 或任意已安装模组）各自拥有独立的 `MixinScope`——包括独立的 `ClassInfo` 缓存、配置集合与转换上下文，注入互不干扰；
+3. **Pre-Mixin `ClassTweaker`**：在 Mixin 注入之前按统一配置中的 `access` 节执行访问拓宽（`accessible` / `extendable` / `mutable`），无版本过滤，目标类或成员不存在时自动静默跳过；
+4. **端侧感知与版本过滤**：同一份配置支持按运行端（`common` / `client` / `server` / `desktop` / `android`）与目标版本（游戏版本或 SemVer）筛选生效的 Mixin 类；
+5. **开箱即用的扩展能力**：原生内置 **MixinExtras `0.5.4`**（运行时与注解处理器一体，零额外依赖）与**枚举扩展（Enum Extension）**，无需引入第三方库即可编写高兼容性注入；
+6. **运行时 `constraints` 校验**：内置 `CopperTokenProvider` 提供 `JAVA`、`GAME_NUMBER`、`GAME_BUILD`/`MINDUSTRY`、`LOADER`、`CLIENT`/`SERVER`/`DESKTOP` 等全局 Token，并支持通过 `options.mixin.tokenProviders` 声明模组私有命名空间的自定义 Provider（支持 `TOKEN`、`:TOKEN`、`模组ID:TOKEN` 三种解析规则）；
+7. **配合 `copper.smelter` 编译期协作**：使用官方 Gradle 插件 [`copper.smelter`](/zh/developers/smelter/) 时，编译期会自动应用 `access` 访问拓宽并扫描 `@Mixin` 类的 `implements` 接口（以及依赖 JAR 的 Mixin 字节码）完成接口注入，无需在配置 JSON 中维护 `interfaces` 字段。
 
 ## 工作流程
 
 ```mermaid
 flowchart TD
-    A[copper.mod.json 声明 mixins 目标] -->|目标与配置路径| B[assets/copper/ 下的 Mixin 配置]
-    B -->|按目标版本过滤| C[Mixin 引擎读取配置]
-    C -->|目标类首次被加载时| D[注入字节码]
-    D --> E[目标行为被修改]
+    A[copper.mod.json 声明 mixins 目标] -->|目标与配置路径| B[assets/copper/ 统一 V1 配置]
+    B -->|access 节| C[Pre-Mixin ClassTweaker 访问拓宽]
+    B -->|mixins 节：按端侧与版本过滤| D[目标容器专属 MixinScope]
+    C -->|目标类首次加载时| D
+    D -->|校验 constraints 与应用 Mixin / MixinExtras| E[输出最终字节码]
 ```
 
-- **注入目标**：`mindustry`（游戏）或任意已安装模组；
-- **应用时机**：目标容器初始化时，Mixin 引擎就绪；目标类**首次被加载**时完成注入；
-- **版本过滤**：Mixin 配置可以按目标的版本号选择不同的注入（见[配置 JSON 详解](/zh/developers/mixin/config/)）。
+- **注入目标**：`mindustry`（游戏本体）或任意已安装模组；
+- **应用时机**：目标容器初始化时登记配置；目标类**首次被加载**时先经 `ClassTweaker` 处理访问修饰符，再在对应 `MixinScope` 中完成 Mixin 字节码注入；
+- **统一配置**：使用 `{ "version": 1, "config": { ... } }` 格式，同时承载 `mixins`、`access` 与 `options.mixin`（见[配置 JSON 详解](/zh/developers/mixin/config/)）。
 
 ## 你能注入什么
 
@@ -45,22 +50,24 @@ Copper 的 Mixin 支持 SpongePowered Mixin 的主流能力：
 | 能力 | 说明 |
 | ---- | ---- |
 | `@Inject` | 在目标方法指定位置插入回调代码 |
-| `@Redirect` | 重定向目标方法内的调用/字段访问/new（多模组兼容场景下建议改用 MixinExtras） |
+| `@Redirect` | 重定向目标方法内的调用/字段访问/`new`（多模组兼容场景下建议改用 MixinExtras） |
 | `@ModifyArg` / `@ModifyArgs` | 修改方法调用参数 |
 | `@ModifyVariable` | 修改局部变量 |
 | `@ModifyConstant` | 修改常量 |
 | `@Overwrite` | 完全覆写目标方法 |
 | `@Shadow` | 访问目标类的私有字段/方法 |
-| `@Accessor` / `@Invoker` | 生成访问器/调用器接口 |
+| `@Accessor` / `@Invoker` | 生成访问器/调用器接口（纯放宽可见性或移除 `final` 时推荐改用 `access` + `smelter`） |
 | `@Unique` | 声明成员绝不覆写目标成员，冲突时自动重命名/丢弃 |
+| 枚举扩展 | 直接用 `enum` 编写 `@Mixin` 向现有枚举追加新常量（见[注解参考 · 扩展枚举类](/zh/developers/mixin/reference/#扩展枚举类enum-extension)） |
 
-此外，`MDTCopper/Mixin` 已直接内置 **MixinExtras `0.5.4`**（包含运行时与 `:processor`），无需额外依赖即可使用 `@WrapOperation`、`@ModifyExpressionValue`、`@ModifyReturnValue`、`@WrapWithCondition`、`@Local`、`@Share` 等注解。多模组共存时，推荐优先使用这些注解替代 `@Redirect`。
+此外，引擎内置 **MixinExtras `0.5.4`**，无需额外依赖即可使用 `@WrapOperation`、`@ModifyExpressionValue`、`@ModifyReturnValue`、`@WrapWithCondition`、`@ModifyReceiver`、`@WrapMethod`、`@Local`、`@Share` 等现代注入注解。多模组共存时，推荐优先使用这些注解替代 `@Redirect`。
 
-> 完整能力请阅读[入门教程](/zh/developers/mixin/intro/)与[注解参考手册](/zh/developers/mixin/reference/)。
+> 完整能力与约束语法请阅读[入门教程](/zh/developers/mixin/intro/)与[注解参考手册](/zh/developers/mixin/reference/)。
 
 ## 阅读路线
 
 - 如果完全没接触过 Mixin，从[入门教程](/zh/developers/mixin/intro/)开始读起；
 - 已经会写 Mixin，直接看[配置 JSON 详解](/zh/developers/mixin/config/)与[与 Minecraft Mixin 的差异](/zh/developers/mixin/copper-differences/)；
-- 需要查注解用法，查[注解参考手册](/zh/developers/mixin/reference/)；
+- 想了解构建期 `access` 拓宽、接口注入与热交换调试，查看[快速开始 · `copper.smelter`](/zh/developers/smelter/)；
+- 需要查注解、`constraints` 与 Token Provider 用法，查[注解参考手册](/zh/developers/mixin/reference/)；
 - 想快速看例子，看[Mixin 示例](/zh/developers/mixin/examples/)。

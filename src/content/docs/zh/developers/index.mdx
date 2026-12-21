@@ -27,6 +27,7 @@ Copper 的模组模型由四层组成，请按顺序阅读：
 ### 元数据
 
 - **[快速开始](/zh/developers/getting-started/)**：从官方模板起一个项目，构建、安装并在 IDEA 里调试。先把一个最小模组跑起来。
+- **[Smelter 构建插件](/zh/developers/smelter/)**：`copper.smelter` Gradle 插件完整参考——DSL 配置、编译期 `access` 与 Mixin 接口自动注入、`validateCopperMod` 与 `runClient` / `runServer` 任务及全局缓存。
 - **[模组元数据](/zh/developers/mod-meta/)**：`copper.mod.json` / `copper.mod.hjson` 的完整语法。它与原版 `mod.hjson` 差异很大，**必读**。
 
 ### 主类与运行
@@ -74,3 +75,4 @@ Copper 的模组模型由四层组成，请按顺序阅读：
 | Mixin 热修改 | 对游戏或模组字节码注入 | [Mixin 概述](/zh/developers/mixin/) |
 | 扩展网络数据包 | 数据包上限 256 扩展到 65536 | [网络数据包](/zh/developers/networking/) |
 | Android 支持 | 通过 android-bridge 在设备上起一个真 JVM，直接运行桌面版加载器与游戏 | [android-bridge 平台](/zh/developers/android-bridge/) |
+| Smelter 构建插件 | `copper.smelter` 自动管理依赖、编译期 `access` 与 Mixin 接口注入、校验与运行调试 | [Smelter 构建插件](/zh/developers/smelter/) |

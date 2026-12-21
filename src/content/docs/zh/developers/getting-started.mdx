@@ -99,11 +99,11 @@ public class ExampleMod extends CopperMod {
 
 ## 构建配置（`copper.smelter`）
 
-Copper 提供官方 Gradle 插件 [smelter](https://github.com/MDTCopper/smelter)（插件 ID：`copper.smelter`），取代了以往手动编写的 `build.gradle` 样板代码、手动查询 `mixinVersion`、`downloadLoader`/`downloadMindustry`/`prepareDebug` 任务以及硬编码的 `.run/*.run.xml` 运行配置。
+Copper 提供官方 Gradle 插件 [smelter](https://github.com/MDTCopper/smelter)（插件 ID：`copper.smelter`），取代了以往手动编写的 `build.gradle` 样板代码、手动查询 `mixinVersion`、`downloadLoader`/`downloadMindustry`/`prepareDebug` 任务以及硬编码的 `.run/*.run.xml` 运行配置。完整 DSL 属性、任务、依赖配置与缓存机制见 [Smelter 构建插件](/zh/developers/smelter/)。
 
 ```groovy
 plugins {
-    id 'copper.smelter'
+    id 'copper.smelter' version '0.1.0'
 }
 
 smelter {

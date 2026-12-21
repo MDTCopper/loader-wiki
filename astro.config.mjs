@@ -77,6 +77,7 @@ export default defineConfig({
 					items: [
 						{ label: '总览与阅读顺序', slug: 'developers' },
 						{ label: '快速开始', slug: 'developers/getting-started' },
+						{ label: 'Smelter 构建插件', slug: 'developers/smelter' },
 						{ label: '模组元数据', slug: 'developers/mod-meta' },
 						{ label: '主类与生命周期', slug: 'developers/main-class' },
 						{ label: '命名与映射', slug: 'developers/naming' },

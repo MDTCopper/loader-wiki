@@ -20,7 +20,7 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 ### 准备
 
 <Steps>
-1. **声明 Mixin 目标。** 确保项目已配置好 Mixin 注解处理器（见[快速开始](/zh/developers/getting-started/)），并在 `copper.mod.json` 中声明了 Mixin 目标：
+1. **声明 Mixin 目标。** 确保项目已应用 [`copper.smelter`](/zh/developers/smelter/) Gradle 插件（会自动配置 Mixin 注解处理器、内置 MixinExtras `0.5.4` 与编译期 `access` / 接口注入感知），并在 `copper.mod.json` 中声明 Mixin 目标：
 
 	```json
 	{
@@ -285,6 +285,51 @@ int v = acc.getPrivateField();
 - `@Invoker` 同理：`@Invoker("方法名")`，方法签名需与目标方法匹配；
 - 纯访问器 Mixin（只含 `@Accessor`/`@Invoker`）写成 **interface**，实现类由 Mixin 自动生成。
 
+<Aside type="tip" title="单纯放宽可见性时优先用 access + smelter">
+	如果只是想读取 `private` 字段、调用 `private` 方法或去掉 `final`，直接在 Mixin 配置的 `access` 节声明并配合 [`copper.smelter`](/zh/developers/smelter/) 编译期加宽即可，无需编写样板化的 `@Accessor` / `@Invoker` 接口。
+</Aside>
+
+## 现代注入推荐（MixinExtras）
+
+Copper 已内置 **MixinExtras `0.5.4`**，无需添加任何额外依赖。多模组共存时，建议优先用以下注解替代容易冲突的 `@Redirect`：
+
+- **`@WrapOperation`**：包装方法调用、字段访问或 `new`，允许多个模组链式叠加；
+- **`@ModifyExpressionValue`**：直接修改表达式的求值结果，无需接管原调用；
+- **`@Local`**：在回调中精确捕获局部变量，替代脆弱的 `LocalCapture`。
+
+```java
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+
+// 1. 包装目标调用（可多模组链式叠加）
+@WrapOperation(
+    method = "update()V",
+    at = @At(value = "INVOKE", target = "Lmindustry/entities/comp/UnitComp;damage(F)V")
+)
+private void scaleDamage(UnitComp instance, float amount, Operation<Void> original) {
+    original.call(instance, amount * 0.8f);
+}
+
+// 2. 修改表达式结果
+@ModifyExpressionValue(
+    method = "getBuildCost(Lmindustry/type/Item;)I",
+    at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(II)I")
+)
+private int bumpMinCost(int original) {
+    return original + 1;
+}
+
+// 3. 按 @Local 精确捕获局部变量
+@Inject(method = "foo()V", at = @At("TAIL"))
+private void inspectLocal(CallbackInfo ci, @Local(ordinal = 0) int count) {
+    Log.info("count = @", count);
+}
+```
+
+更多 MixinExtras 注解（`@ModifyReturnValue`、`@WrapWithCondition`、`@ModifyReceiver`、`@WrapMethod`、`@Share`）见[注解参考手册](/zh/developers/mixin/reference/)。
+
 ## 完全覆写 @Overwrite
 
 `@Overwrite` 用 Mixin 中的方法**整体替换**目标方法：
@@ -322,22 +367,33 @@ Mixin 的目标不限于游戏本体，也可以是**其他已安装的模组**�
 	目标 id 是其他模组的完整 id（原版模组为 `mindustry:<模组名>` 形式）。被注入模组的类在**它自己的容器**中解析（见[类隔离机制](/zh/developers/class-visibility/)）。
 </Aside>
 
-## 针对版本的条件注入
+## 端侧划分、版本过滤与访问拓宽
 
-游戏不同版本内部实现可能不同。Mixin 配置支持**按目标版本选择**要应用的 Mixin 类（详见[配置 JSON 详解](/zh/developers/mixin/config/)）：
+游戏不同版本或运行端（桌面客户端 / 无头服务端 / Android）内部实现可能不同。统一 V1 配置支持**按端侧与目标版本**筛选要应用的 Mixin 类，并通过 `access` 节声明访问拓宽（详见[配置 JSON 详解](/zh/developers/mixin/config/)）：
 
 ```json
 {
   "version": 1,
   "config": {
+    "package": "example.examplemod.patch.impl",
     "mixins": {
-      "*": ["CommonPatch"],
-      "<27179 || <159": ["OldVersionPatch"],
-      ">=27179 || >=159": ["NewVersionPatch"]
+      "common": {
+        "*": ["CommonPatch"],
+        "<27179 || <159": ["OldVersionPatch"],
+        ">=27179 || >=159": ["NewVersionPatch"]
+      },
+      "client": ["ClientOnlyPatch"]
+    },
+    "access": {
+      "accessible": ["mindustry.core.Renderer#fog"],
+      "extendable": ["mindustry.world.Block"],
+      "mutable": ["mindustry.Vars#world"]
     }
   }
 }
 ```
+
+`access` 无需版本过滤：目标类/成员存在时在 Mixin 注入前自动拓宽，不存在时静默跳过。
 
 ## 调试技巧
 
@@ -361,7 +417,9 @@ java -jar CopperLoader.jar -G mindustry.jar --mixin-flag DEBUG_EXPORT
 
 ### 在 IDE 里调试
 
-调试模组时，用 `--mod-debug-jar` 与 `--mod-debug-classpath` 指向已安装的 Jar 与编译输出，就能不重启游戏看到改动效果（热交换）：
+使用 [`copper.smelter`](/zh/developers/smelter/) 插件时，直接以 Debug 模式运行 Gradle 任务 `runClient` 或 `runServer` 即可（自动管理缓存、热交换参数与调试类路径，见[快速开始 · 调试](/zh/developers/getting-started/#调试)）。
+
+手动启动加载器时，也可以用 `--mod-debug-jar` 与 `--mod-debug-classpath` 指向已安装的 Jar 与编译输出：
 
 ```bash
 java -jar CopperLoader.jar -G mindustry.jar \
@@ -369,7 +427,7 @@ java -jar CopperLoader.jar -G mindustry.jar \
   --mod-debug-classpath build/classes/java/main
 ```
 
-改完重新编译，改动就会生效。什么是热交换、有哪些限制，见[加载器命令行 · 调试模组](/zh/developers/cli/#调试模组)。用官方模板起项目时这条命令已经写在 `Debug` 运行配置里，打开 IDEA 就能调试，见[快速开始 · 调试](/zh/developers/getting-started/#调试)。
+改完重新编译即可热交换生效，细节与限制见[加载器命令行 · 调试模组](/zh/developers/cli/#调试模组)。
 
 ### 常见报错
 

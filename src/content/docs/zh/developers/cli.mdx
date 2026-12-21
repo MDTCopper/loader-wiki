@@ -63,6 +63,7 @@ Launching game.
 | `-v` | `--version` | 打印加载器的版本标签后退出 |
 | | `--vanilla` | 原版模式：只加载原版 Mindustry 模组、核心模组与 Copper 插件（见下文） |
 | | `--mixin-flag <flag1,flag2,...>` | 添加全局 Mixin 环境标志（可重复） |
+| | `--mixin-audit` | 启动时审计所有已注册的 Mixin，全部通过以退出码 0 退出，存在失败以退出码 1 退出，适合 CI 使用 |
 | | `--mod-debug-jar <path>` | 要调试的模组**已安装**的 Jar 路径（见下文） |
 | | `--mod-debug-classpath <path>` | 该模组的编译输出（目录或 Jar），调试时用它取代 Jar 里的同名类 |
 
@@ -101,6 +102,7 @@ Launching game.
 | -------- | ------ |
 | 更详细的加载器与 Mixin 日志 | `-d`（调试）或 `--verbose`（详细） |
 | 添加全局 Mixin 环境标志 | `--mixin-flag <flag1,flag2,...>` |
+| 审计所有已注册的 Mixin（CI 用） | `--mixin-audit` |
 | 在 IDE 里调试某个模组（含热交换） | `--mod-debug-jar` + `--mod-debug-classpath`（见下文） |
 | 按报错找原因 | [启动报错](/zh/developers/startup-errors/) |
 

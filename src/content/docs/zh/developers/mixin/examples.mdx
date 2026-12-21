@@ -111,7 +111,7 @@ public enum MyEnumExtension {
 
 ### 运行时 `constraints` 与命名空间 `tokenProviders`
 
-通过 `options.mixin.tokenProviders` 注册的 `IEnvironmentTokenProvider` 会自动挂载到当前模组 ID 对应的命名空间下，配合内置 `CopperTokenProvider` 全局 Token 实现运行时安全校验（详见[注解参考 · 运行时约束](/zh/developers/mixin/reference/#运行时约束与-token-provider)）：
+通过 `options.mixin.tokenProviders` 注册的 `IEnvironmentTokenProvider` 会自动挂载到当前模组 ID 对应的命名空间下，配合内置 `MixinTokenProvider` 全局 Token 实现运行时安全校验（详见[注解参考 · 运行时约束](/zh/developers/mixin/reference/#运行时约束与-token-provider)）：
 
 ```java
 public class MyTokenProvider implements IEnvironmentTokenProvider {

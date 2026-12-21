@@ -2350,7 +2350,7 @@ private Object getFieldValue(SomeClass owner) {
 
 ### 内置全局 Token
 
-CopperLoader 通过内置的 `CopperTokenProvider` 直接提供以下运行时约束 token，开箱即用：
+CopperLoader 通过内置的 `MixinTokenProvider` 直接提供以下运行时约束 token，开箱即用：
 
 | Token | 含义 | 示例值 |
 |-------|------|--------|
@@ -2382,7 +2382,7 @@ private void onNewLoader(CallbackInfo ci) { }
 
 ### 自定义 Token Provider
 
-除了内置的 `CopperTokenProvider`，模组可以声明式地注册自定义 Token Provider。Copper Loader 会自动将其挂载到**当前模组 ID 对应的命名空间**下，避免不同模组之间的同名 Token 冲突。
+除了内置的 `MixinTokenProvider`，模组可以声明式地注册自定义 Token Provider。Copper Loader 会自动将其挂载到**当前模组 ID 对应的命名空间**下，避免不同模组之间的同名 Token 冲突。
 
 1. **实现 `IEnvironmentTokenProvider`**：直接匹配无前缀的大写 Token 名称（如 `"API_VERSION"`），**无需**在 Java 代码中硬编码任何模组前缀。
 

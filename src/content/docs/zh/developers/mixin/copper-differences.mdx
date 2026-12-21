@@ -87,7 +87,7 @@ public abstract class MyPatch { ... }
 
 SpongePowered Mixin 定义了 `constraints` 表达式与 `IEnvironmentTokenProvider` 接口，但在 Minecraft 中缺乏统一的全局 Token 与命名空间约定。Copper 在此基础上提供了一套开箱即用且互不冲突的机制：
 
-- **内置全局 `CopperTokenProvider`**：直接提供 `JAVA`、`GAME_NUMBER`、`GAME_BUILD` / `MINDUSTRY`、`LOADER`、`CLIENT` / `SERVER` 等运行时 Token；
+- **内置全局 `MixinTokenProvider`**：直接提供 `JAVA`、`GAME_NUMBER`、`GAME_BUILD` / `MINDUSTRY`、`LOADER`、`CLIENT` / `SERVER` 等运行时 Token；
 - **声明式命名空间 Provider**：模组只需在配置 JSON 的 `options.mixin.tokenProviders` 中列出实现类全限定名，加载器会自动挂载到**当前模组 ID 对应的命名空间**下；
 - **三种引用方式**：`TOKEN`（先查本模组命名空间，再回退全局）、`:TOKEN`（仅查全局内置，避免同名遮蔽）、`模组ID:TOKEN`（仅查指定模组命名空间）。
 
@@ -134,7 +134,7 @@ SpongePowered Mixin 定义了 `constraints` 表达式与 `IEnvironmentTokenProvi
 | 接口注入 | 在 `fabric.mod.json` 的 `custom.loom:injected_interfaces` 声明 | `io.github.mdtcopper.smelter` 编译期自动扫描 `@Mixin` + `implements` 并自动织入 |
 | MixinExtras | 需自行引入依赖 | 内置 `0.5.4`（运行时 + `:processor`） |
 | 枚举扩展 | 无原生支持（需第三方工具/加载器扩展） | 原生支持直接用 `enum` 编写 `@Mixin` |
-| `constraints` Token | 需自行注册且无统一命名空间 | 内置 `CopperTokenProvider` + `options.mixin.tokenProviders` 命名空间隔离 |
+| `constraints` Token | 需自行注册且无统一命名空间 | 内置 `MixinTokenProvider` + `options.mixin.tokenProviders` 命名空间隔离 |
 | Java 支持 | Java 21（原版 0.8.7） | Java 17–27（ASM `9.10.1`） |
 | Java agent | 需手动配置 `-javaagent` | 加载器自行启动（`Launcher-Agent-Class`），仅用于[调试模组](/zh/developers/cli/#调试模组) |
 | 构建插件 | Fabric Loom | [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) |

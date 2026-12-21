@@ -45,7 +45,7 @@ Copper 的 Mixin 支持 SpongePowered Mixin 的主流能力：
 | 能力 | 说明 |
 | ---- | ---- |
 | `@Inject` | 在目标方法指定位置插入回调代码 |
-| `@Redirect` | 重定向目标方法内的调用/字段访问/new |
+| `@Redirect` | 重定向目标方法内的调用/字段访问/new（多模组兼容场景下建议改用 MixinExtras） |
 | `@ModifyArg` / `@ModifyArgs` | 修改方法调用参数 |
 | `@ModifyVariable` | 修改局部变量 |
 | `@ModifyConstant` | 修改常量 |
@@ -53,6 +53,8 @@ Copper 的 Mixin 支持 SpongePowered Mixin 的主流能力：
 | `@Shadow` | 访问目标类的私有字段/方法 |
 | `@Accessor` / `@Invoker` | 生成访问器/调用器接口 |
 | `@Unique` | 声明成员绝不覆写目标成员，冲突时自动重命名/丢弃 |
+
+此外，`MDTCopper/Mixin` 已直接内置 **MixinExtras `0.5.4`**（包含运行时与 `:processor`），无需额外依赖即可使用 `@WrapOperation`、`@ModifyExpressionValue`、`@ModifyReturnValue`、`@WrapWithCondition`、`@Local`、`@Share` 等注解。多模组共存时，推荐优先使用这些注解替代 `@Redirect`。
 
 > 完整能力请阅读[入门教程](/zh/developers/mixin/intro/)与[注解参考手册](/zh/developers/mixin/reference/)。
 

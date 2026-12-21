@@ -1296,6 +1296,8 @@ private void onLambda(CallbackInfo ci) { ... }
 
 用你的方法**替换**目标中的方法调用、字段访问或 new 操作。比 `@Inject` 更底层，可以直接改变程序逻辑。
 
+> **多模组兼容性建议：** `MDTCopper/Mixin` 已内置 **MixinExtras `0.5.4`**（无需额外依赖）。在多模组共存时，建议优先使用 `@WrapOperation`、`@ModifyExpressionValue`、`@ModifyReturnValue`、`@WrapWithCondition`、`@Local`、`@Share` 替代 `@Redirect`，详见[与 Minecraft Mixin 的差异](/zh/developers/mixin/copper-differences/#内置-mixinextras054)。
+
 #### 模式1：重定向方法调用
 
 目标代码：

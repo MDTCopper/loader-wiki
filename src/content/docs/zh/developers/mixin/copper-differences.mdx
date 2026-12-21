@@ -53,13 +53,26 @@ public abstract class MyPatch { ... }
 
 - **最低兼容级别 `JAVA_17`**：加载器的 Mixin 服务把下限报成它。低于它，JVM 连加载器与 Mixin 的类文件都加载不了；
 - **上限来自 ASM**：Mixin 解析标准库类时读的是**运行中 JRE 的 modules**——解析 `java.lang.Object` 拿到的就是这份 JRE 里的那一份，类文件版本随本机 JDK 走。加载器当前带 ASM **9.10.1**，认到类文件主版本 **71，即 Java 27**；在 JDK 28 上读到主版本 72 的标准库类，ASM 直接抛 `Unsupported class file major version 72`。所以**换更新的 JDK 不会把上限抬高，只会踩到 ASM 的上限**，不存在无限向上兼容；
-- **兼容级别说的是类文件版本**：你的 Mixin 类如果按更高的版本编译，可以在配置里声明 `compatibilityLevel`（该字段原样透传，见[配置 JSON 详解 · 原版字段透传](/zh/developers/mixin/config/#原版字段透传)），但它同样不能越过 `JAVA_27` 与 ASM 的能力。
+- **兼容级别无需在配置 JSON 中声明**：遗留字段 `compatibilityLevel` 已从 Copper 的 Mixin 配置中移除。
 
 这条上限同时也是加载器自己声明的 **Java 支持范围，即 17 到 27**。范围写在 `gradle.properties` 的 `javaVersionRange` 里，与同一份文件里的 `asmVersion` 配套维护：构建时连同版本号一起写进 Jar 内的 `version.properties`，供启动器与工具判断某个加载器版本该配哪版 Java（见[加载器命令行 · 准备](/zh/developers/cli/#准备)，报错现象见[启动报错 · Java 版本问题](/zh/developers/startup-errors/#java-版本问题)）。
 
 ## 目标选择器默认值
 
-Mixin 配置的 `target` 字段（`@env(...)` 目标选择器）在原版中无默认值；本项目**默认设为 `@env(DEFAULT)`**。绝大多数情况下你不需要书写 `target` 字段。
+遗留的 `target` 字段已从 Copper 的 Mixin 配置中移除，运行环境默认固定为 `@env(DEFAULT)`。
+
+## 内置 MixinExtras（`0.5.4`）
+
+`MDTCopper/Mixin` 已将 **[MixinExtras](https://github.com/LlamaLad7/MixinExtras) `0.5.4`** 直接内置到运行时 JAR 与 `:processor` 中，模组**无需添加任何额外依赖**即可直接使用。
+
+为了提升多模组兼容性，推荐优先使用以下 MixinExtras 注解替代 `@Redirect`：
+
+- `@WrapOperation`：包装方法调用、字段访问或 `new`，允许多模组链式叠加
+- `@ModifyExpressionValue`：修改表达式求值结果
+- `@ModifyReturnValue`：修改方法返回值
+- `@WrapWithCondition`：按条件跳过目标调用或字段写入
+- `@Local`：在回调中直接捕获局部变量
+- `@Share`：在同一目标方法的多个注入点之间共享临时状态
 
 ## 调试导出
 
@@ -81,13 +94,7 @@ Mixin 配置的 `target` 字段（`@env(...)` 目标选择器）在原版中无�
 
 ## 注解处理器
 
-**注解处理器被保留**，且修复了与 `remap` 默认值不一致的判定逻辑（AP 侧同样默认 `remap = false`）。构建时引入：
-
-```groovy
-annotationProcessor "com.github.MDTCopper:Mixin:$mixinVersion:processor"
-```
-
-它在编译期检查注解用法（目标类存在性、签名匹配等），能在开发期发现大部分低级错误，**强烈建议配置**。
+**注解处理器被保留**，且修复了与 `remap` 默认值不一致的判定逻辑（AP 侧同样默认 `remap = false`），并内置了 MixinExtras `0.5.4`。使用 [`copper.smelter`](/zh/developers/getting-started/#构建配置coppersmelter) 插件时会自动配置，无需手写 `annotationProcessor` 依赖。
 
 ## Mixin 配置语法差异速查
 
@@ -95,15 +102,17 @@ annotationProcessor "com.github.MDTCopper:Mixin:$mixinVersion:processor"
 | ---- | -------------- | ------ |
 | 配置文件名 | `mixins.json`（任意位置） | `assets/copper/<任意名>.json`（由元数据引用） |
 | 配置格式 | 纯 Mixin 配置 | `{ "version": 1, "config": {...} }` |
-| `mixins` 字段 | 类名数组 | 版本过滤器 → 类名映射（可多分支合并） |
-| `target` | 需显式设置 | 默认 `@env(DEFAULT)` |
+| `mixins` 字段 | 类名数组 | 扁平数组、版本过滤对象或按端（`common`/`client`/`server`/`desktop`/`android`）划分 |
+| 访问拓宽 | 需额外工具（AT / AW） | 内置 `access` 字段（`accessible`/`extendable`/`mutable`） |
+| 遗留字段 | `refmap`、`minVersion`、`compatibilityLevel`、`target` 等 | 已移除，使用 `options.mixin` / `options.access` |
+| MixinExtras | 需自行引入依赖 | 内置 `0.5.4`（运行时 + `:processor`） |
 | 混淆映射 | 需要 `refmap` | 不需要 |
 | 加载方式 | 扫描 classpath | 容器 + 内存 `copper://` |
 | Java agent | 需要 `-javaagent` | 由加载器自行启动（`Launcher-Agent-Class`），不用自己配置；仅用于[调试模组](/zh/developers/cli/#调试模组) |
 
 ## 实用建议
 
-1. **面向版本写注入**：游戏版本变化大（正式版/BE 版本号体系不同），尽量用[版本过滤](/zh/developers/mixin/config/)拆分注入分支，而不是硬编码某个版本的行为；
-2. **少用 `@Overwrite`**：游戏更新频繁，`@Inject` 更抗版本变化；
+1. **面向版本写注入**：游戏版本变化大（正式版/BE 版本号体系不同），尽量用[版本过滤与端划分](/zh/developers/mixin/config/)拆分注入分支，而不是硬编码某个版本的行为；
+2. **优先 MixinExtras，少用 `@Redirect` / `@Overwrite`**：多模组共存时 `@WrapOperation`、`@ModifyExpressionValue`、`@ModifyReturnValue` 等兼容性远好于 `@Redirect`；
 3. **别写 `remap`**：默认就是正确的；
-4. **调试靠日志、导出与类路径**：`-d` / `--verbose`、`--mixin-flag DEBUG_EXPORT`（见[入门教程](/zh/developers/mixin/intro/#调试技巧)），以及[调试模组](/zh/developers/cli/#调试模组)（`--mod-debug-jar` + `--mod-debug-classpath`）。
+4. **调试靠日志、导出与 Smelter**：`-d` / `--verbose`、`--mixin-flag DEBUG_EXPORT`（见[入门教程](/zh/developers/mixin/intro/#调试技巧)），以及 `runClient` / `runServer`（见[快速开始](/zh/developers/getting-started/#调试)）。

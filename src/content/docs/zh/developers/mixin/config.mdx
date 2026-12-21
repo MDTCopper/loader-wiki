@@ -5,10 +5,11 @@ description: Copper 版 Mixin 配置文件（assets/copper/ 下）的完整语�
 
 import { Aside } from '@astrojs/starlight/components';
 
-Copper 的 Mixin 配置**不是**原版 Mixin 的 `mixins.json` 格式。它在原版基础上做了两层改动：
+Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` 格式。它使用统一的 `{ "version": 1, "config": { ... } }` 封装（与 `copper.mod.json` 一致，**版本号仍为 `1`**），移除了无用的遗留 Sponge/MC 字段，并同时支持：
 
-1. 包了一层 `version` / `config`（版本化格式，与 `copper.mod.json` 一致）；
-2. `mixins` 字段从"类名数组"变成了**"版本过滤器 → 类名"的映射**，用于按目标版本选择注入。
+- 扁平、版本过滤或按运行端（side）划分的 `mixins`；
+- 声明式的 `access` 访问拓宽（`accessible`、`extendable`、`mutable`）；
+- 按模块分组的 `options.mixin` 与 `options.access`。
 
 ## 文件位置与引用
 
@@ -33,104 +34,157 @@ Copper 的 Mixin 配置**不是**原版 Mixin 的 `mixins.json` 格式。它在�
 {
   "version": 1,
   "config": {
-    "required": true,
-    "minVersion": "0.8",
     "package": "example.examplemod.patch.impl",
     "mixins": {
-      "*": ["MyPatch", "OtherPatch"]
+      "common": {
+        "*": ["MyPatch", "OtherPatch"]
+      },
+      "client": ["ClientOnlyPatch"]
+    },
+    "access": {
+      "accessible": ["mindustry.core.Renderer#fog"],
+      "extendable": ["mindustry.world.Block"],
+      "mutable": ["mindustry.Vars#world"]
+    },
+    "options": {
+      "mixin": {
+        "required": true,
+        "configPriority": 1000,
+        "mixinPriority": 1000
+      },
+      "access": {}
     }
   }
 }
 ```
 
+<Aside type="note" title="已移除的遗留 Sponge/MC 字段">
+	以下未使用的遗留字段已被移除，请勿再书写：`refmap`、`refmapWrapper`、`minVersion`、`compatibilityLevel`、`requiredFeatures`、`target`、`parent`、`setSourceFile`、`verbose`。
+</Aside>
+
 ## 字段详解
 
-### version
+### `version`
 
 顶层字段。类型：整数
 
-- 格式版本号，当前为 `1`。非法版本号报错 `mixin config version is not supported`。
+- 格式版本号，当前为 `1`（无版本升级）。非法版本号报错 `mixin config version is not supported`。
 
-### config
+### `config`
 
 顶层字段。类型：对象
 
 - 配置主体，包含下列字段。
 
-### `required`
-
-- 类型：布尔值，默认 `false`
-- 为 `true` 时，如果本配置中的**任何** Mixin 应用失败，加载直接失败（而不是警告）。
-
-### `minVersion`
-
-- 类型：字符串
-- 应用本配置所需的最低 Mixin 框架版本（如 `"0.8"`）。
-
 ### `package`
 
-- 类型：字符串
+- 类型：字符串（当省略 `mixins` 时可选，例如纯 `access` 配置）
 - Mixin 类所在的**基础包**。`mixins` 中列出的类名都是相对于该包的（只写简单类名）。
 
 ```json
 "package": "example.examplemod.patch.impl",
-"mixins": { "*": ["MyPatch"] }
+"mixins": ["MyPatch"]
 // 实际类：example.examplemod.patch.impl.MyPatch
 ```
 
-### mixins
+### `mixins`（可选）
 
-- 类型：对象（映射：**版本过滤器** → 类名或类名数组）
-- 原版 Mixin 的 `mixins` 是 `["类名", ...]` 数组；Copper 改为按版本过滤：
+支持三种写法：
 
-```json
-"mixins": {
-  "*": ["CommonPatch", "AlwaysPatch"],
-  "<27179 || <159": "BackportPatch",
-  ">=27179 || >=159": "ModernPatch"
-}
-```
+1. **扁平数组**（视为 `common`，对所有端与所有版本生效）：
 
-**行为：**
+   ```json
+   "mixins": ["CommonPatch", "AlwaysPatch"]
+   ```
+
+2. **版本过滤对象**（键为版本过滤器，值为类名字符串或数组，对所有端生效）：
+
+   ```json
+   "mixins": {
+     "*": ["CommonPatch", "AlwaysPatch"],
+     "<27179 || <159": "BackportPatch",
+     ">=27179 || >=159": "ModernPatch"
+   }
+   ```
+
+3. **按运行端（side）划分的对象**：键为 `common`、`client`、`server`、`desktop`、`android`；每个键的值同样支持单个类名字符串、类名数组或版本过滤对象：
+
+   ```json
+   "mixins": {
+     "common": {
+       "*": ["CommonPatch"],
+       "<159": "BackportPatch"
+     },
+     "client": ["ClientPatch"],
+     "desktop": "DesktopOnlyPatch",
+     "server": ["ServerOnlyPatch"],
+     "android": ["AndroidOnlyPatch"]
+   }
+   ```
+
+#### 运行端（Side）检测规则
+
+| 运行环境 | 激活的端键 |
+| -------- | ---------- |
+| `Desktop` | `["client", "desktop"]`（以及 `common`） |
+| `Server` | `["server"]`（以及 `common`） |
+| `Android`（未来） | `["client", "android"]`（以及 `common`） |
+
+#### 版本过滤合并行为
 
 1. 加载器取目标的版本号（例如游戏版本 `v8 159.7` 或其他模组的 SemVer 版本）；
-2. 逐条把键当作版本过滤器进行匹配——目标为游戏本体时使用[游戏版本过滤器](/zh/developers/versions/#游戏版本与游戏版本过滤器)，目标为其他模组时使用 [SemVer 过滤器](/zh/developers/versions/#semver-过滤器表达式语法)；
-3. **所有匹配**的条目被合并进一个数组（去重），作为最终生效的 Mixin 列表：
-   - 值为字符串，则加入单个类名；
-   - 值为数组，则逐项加入（去重）。
-4. 合并结果作为原版 Mixin 的 `mixins` 数组传给 Mixin 引擎。
+2. 先按当前运行端选出激活的端键（`common` + 端专属键）；
+3. 逐条把版本过滤器键进行匹配——目标为游戏本体时使用[游戏版本过滤器](/zh/developers/versions/#游戏版本与游戏版本过滤器)，目标为其他模组时使用 [SemVer 过滤器](/zh/developers/versions/#semver-过滤器表达式语法)；
+4. **所有匹配**的条目被合并进一个数组（去重），作为最终生效的 Mixin 列表。
 
 **特殊键 `"*"`**：永远匹配，等价于"所有版本都应用"。
 
-**示例**（来自 Copper 核心模组的实际配置）：
+<Aside type="tip" title="无需在 JSON 中填写 interfaces">
+	使用 [`copper.smelter`](/zh/developers/getting-started/#构建配置coppersmelter) 插件时，Smelter 会自动扫描模组的 Mixin 源码（`@Mixin` + `implements`）以及依赖 JAR 的 Mixin 字节码并完成编译期接口注入，不需要在配置 JSON 中重复维护 `interfaces`。
+</Aside>
+
+### `access`（可选）
+
+用于声明访问拓宽（类似 access widener / AT），包含三个数组字段，也支持按端（`common` / `client` / `server` / `desktop` / `android`）分组：
+
+- `accessible`：使类、字段或方法变为 `public`
+- `extendable`：移除 `final`（类或方法），使其可被继承或覆写
+- `mutable`：移除字段的 `final`（使其可写）
+
+目标语法：
+
+| 写法 | 含义 |
+| ---- | ---- |
+| `pkg.Class` | 指定类 |
+| `pkg.Class#field` | 指定字段 |
+| `pkg.Class#method` | 指定方法（拓宽该名称的**所有重载**） |
+| `pkg.Class#method(desc)` | 指定精确描述符的方法 |
 
 ```json
-{
-  "version": 1,
-  "config": {
-    "required": true,
-    "minVersion": "0.8",
-    "package": "copper.core.patch.impl",
-    "mixins": {
-      "*": ["CMods", "COS", "CVars", "CBeControl", "CVersion", "CServerLauncher", "CSettingsCategory", "CSettingsMenuDialog"],
-      "<27179 || <159": "CNetBackport",
-      ">=27179 || >=159": "CNet",
-      "<25295 || <147": ["CScriptsBackport", "ICScriptsAccessor", "CScriptModuleProviderBackport"],
-      ">=25295 || >=147": "CCrashHandler"
-    }
-  }
+"access": {
+  "accessible": [
+    "mindustry.core.Renderer#fog",
+    "mindustry.world.Tile#setBlock"
+  ],
+  "extendable": ["mindustry.world.Block"],
+  "mutable": ["mindustry.Vars#world"]
 }
 ```
 
-这里的含义：`CNet` 与 `CNetBackport` 针对不同游戏版本二选一，其余补丁所有版本都应用。这正是版本过滤的典型用法——**针对不同游戏版本维护不同的注入**。
+**无需版本过滤**：当目标类/成员存在时自动应用；目标不存在时静默跳过。
 
-### 原版字段透传
+### `options`（可选）
 
-除 `mixins` 外的其他标准 Mixin 配置字段（`priority`、`compatibilityLevel`、`plugin`、`injectors`、`overwrites`、`refmap`、`verbose`、`setSourceFile` 等）会被**原样透传**给 Mixin 引擎，按原版语义生效。
+按子模块分组的选项对象：
 
-<Aside type="note" title="target 字段通常无需书写">
-	`target` 字段（目标选择器）在本项目中被修改为默认 `@env(DEFAULT)`，通常无需书写（见[与 Minecraft Mixin 的差异](/zh/developers/mixin/copper-differences/)）。
-</Aside>
+- **`options.mixin`**：
+  - `required`：布尔值，默认 `true`。为 `true` 时，如果本配置中的**任何** Mixin 应用失败，加载直接失败。
+  - `configPriority`：整数，默认 `1000`。配置级优先级。
+  - `mixinPriority`：整数，默认 `1000`。Mixin 级默认优先级。
+  - `plugin`：可选，Mixin 配置插件类名。
+  - `injectors`：可选，注入器相关配置对象。
+  - `overwrites`：可选，覆写相关配置对象。
+- **`options.access`**：预留字段，供未来 `access` 相关选项使用。
 
 ## 版本过滤器写法速查
 
@@ -151,14 +205,14 @@ Copper 的 Mixin 配置**不是**原版 Mixin 的 `mixins.json` 格式。它在�
 ### 配置找到了但一个 Mixin 都没生效
 
 - 确认 `package` + 类名拼出的全限定名与实际类一致；
-- 确认版本过滤器匹配当前目标版本（用 `-d` 或 `--verbose` 查看，见[入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)）；
+- 确认运行端（`common`/`client`/`server`/`desktop`/`android`）与版本过滤器均匹配当前环境（用 `-d` 或 `--verbose` 查看，见[入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)）；
 - 确认目标 id 正确（`mindustry` 或模组 id）。
 
 ### 报 `failed to find mixin config in copper assets of mod A`
 
 - 配置文件不存在于 Jar 的 `assets/copper/<配置路径>` 处；
-- 检查打包配置是否把 `res/` 打进了 Jar（见[快速开始](/zh/developers/getting-started/#buildgradle)）。
+- 检查打包配置是否把 `res/` 打进了 Jar（见[快速开始](/zh/developers/getting-started/)）。
 
 ### 报 `mixin config version is not supported`
 
-- 顶层 `version` 字段缺失或大于 `1`。
+- 顶层 `version` 字段缺失或不为 `1`。

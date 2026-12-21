@@ -41,11 +41,14 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 	{
 	  "version": 1,
 	  "config": {
-	    "required": true,
-	    "minVersion": "0.8",
 	    "package": "example.examplemod.patch.impl",
 	    "mixins": {
 	      "*": ["MyPatch"]
+	    },
+	    "options": {
+	      "mixin": {
+	        "required": true
+	      }
 	    }
 	  }
 	}

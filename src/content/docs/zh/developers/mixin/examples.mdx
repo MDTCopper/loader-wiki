@@ -13,7 +13,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 ### 统一配置 JSON（V1）+ `access` 配合 `smelter`
 
-无需使用遗留的 `refmap`、`compatibilityLevel`、`minVersion` 等字段，也无需为单纯放宽 `private` 或移除 `final` 编写样板化的 `@Accessor` / `@Invoker` 接口；同时无需手动在 JSON 中维护 `interfaces`（由 [`copper.smelter`](/zh/developers/smelter/) 编译期自动扫描注入）：
+使用 `access` 放宽成员访问权限、使用 `options.mixin` 配置 Mixin 行为，并配合 [`copper.smelter`](/zh/developers/smelter/) 在编译期自动完成访问拓宽与 `@Mixin` 接口注入：
 
 ```json
 {

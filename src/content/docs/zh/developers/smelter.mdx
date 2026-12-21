@@ -8,7 +8,7 @@ import { Aside } from '@astrojs/starlight/components';
 **Smelter**（插件 ID：`copper.smelter`，源码位于 [MDTCopper/smelter](https://github.com/MDTCopper/smelter)）是 Copper 的官方 Gradle 插件，专为 Mindustry / Copper 模组开发设计，集中解决三件事：
 
 - **依赖与仓库管理**：自动配置 `mavenLocal()`、`mavenCentral()` 与 JitPack，并按版本注入 Copper Loader、Mixin 注解处理器、Mindustry 与 Arc 的编译期依赖。
-- **编译期字节码变换**：在 `compileJava` 前自动对游戏 Jar 及 `modCompileOnly` 依赖执行 ClassTweaker `access` 拓宽和 `@Mixin` 接口注入，无需在 Mixin 配置 JSON 里重复手写 `interfaces`。
+- **编译期字节码变换**：在 `compileJava` 前自动对游戏 Jar 及 `modCompileOnly` 依赖执行 ClassTweaker `access` 拓宽和 `@Mixin` 接口注入，使目标类在编译期和 IDE 中直接可见。
 - **校验与一键运行**：提供 `validateCopperMod`、`runClient`、`runServer` 等任务，复用全局缓存，并支持在 JetBrains Runtime（JBR）下自动开启增强热交换。
 
 <Aside type="note" title="环境要求">
@@ -69,7 +69,7 @@ smelter {
   - `com.github.Anuken.Mindustry:core:<gameVersion>`（仅当设置了 `gameVersion`）
   - `com.github.Anuken.Arc:arc-core:<gameVersion>`（仅当设置了 `gameVersion` 且 `includeArc = true`）
 - 添加 `annotationProcessor` 依赖：`com.github.MDTCopper:Mixin:<mixinVersion>:processor`。
-- 添加 `smelterLoader`（非传递）依赖：`com.github.MDTCopper.loader:standalone:<loaderVersion>`。
+- 在独立内部配置 `smelterLoader`（`transitive = false`，按需解析）中登记 `com.github.MDTCopper.loader:standalone:<loaderVersion>`——该依赖**仅**供 `runClient` / `runServer` 启动独立加载器（含 `copper.standalone.Launcher`、热重载代理与内置 `core-mod.jar`），不会进入 `compileClasspath` 或模组产物，只执行 `build` 时也不会触发下载。
 - 配置 `jar` 任务：将 `smelterInclude` 中的依赖解压合并进产物 Jar（自动排除 `META-INF/*.SF`、`META-INF/*.DSA`、`META-INF/*.RSA` 与 `module-info.class`），并将项目根目录的 `copper.mod.json`、`copper.mod.hjson` 与 `icon.png` 打入 Jar；重复策略为 `DuplicatesStrategy.EXCLUDE`。
 
 ## `smelter { ... }` 配置参考
@@ -98,7 +98,7 @@ smelter {
 | ---- | ---- |
 | `modCompileOnly` | 声明仅编译期可见的 **Copper 模组或原版 Mindustry 模组 JAR**（自动被 `compileOnly` 继承）。它同时参与编译期 `access` 拓宽和 `@Mixin` 接口注入扫描——原版 Mindustry 模组不含 `@Mixin` 类时会被安全跳过，不会报错。 |
 | `smelterInclude` | 声明需要打进最终模组 Jar 内的运行时依赖库，自动排除签名文件（`*.SF`/`*.DSA`/`*.RSA`）与 `module-info.class`。 |
-| `smelterLoader` | 内部配置（`transitive = false`），用于解析 `com.github.MDTCopper.loader:standalone:<loaderVersion>` 供 `runClient` / `runServer` 缓存并启动加载器。 |
+| `smelterLoader` | 内部隔离配置（`transitive = false`，按需解析），仅用于给 `runClient` / `runServer` 拉取可运行的 `com.github.MDTCopper.loader:standalone:<loaderVersion>`（`core`/`mod` 仅为编译期 API）；不污染 `compileClasspath`，不进入模组产物，只执行 `build` 时不会下载。 |
 
 示例：
 
@@ -118,12 +118,12 @@ dependencies {
 
 规则收集流程（`TweakerConfigCollector`）：
 
-1. **读取元数据与 Mixin 配置**：从 `copper.mod.json` / `copper.mod.hjson` 的 `meta.mixins` 读取所有配置文件路径（在资源目录的 `assets/copper/`、`assets/`、根目录及项目根目录依次查找），解析其中的 `access`（`accessible`、`extendable`、`mutable`）与 `interfaces` 段。
+1. **读取元数据与 Mixin 配置**：从 `copper.mod.json` / `copper.mod.hjson` 的 `meta.mixins` 读取所有配置文件路径（在资源目录的 `assets/copper/`、`assets/`、根目录及项目根目录依次查找），解析其中的 `access`（`accessible`、`extendable`、`mutable`）配置。
 2. **自动扫描本模组源码**：`MixinInterfaceScanner` 会扫描配置文件中列出的 `@Mixin` Java 源文件（支持 `@Mixin(Foo.class)` 与 `@Mixin(targets = "...")`），自动提取类声明上的 `implements` 接口并合并进变换规则。
 3. **自动扫描 `modCompileOnly` 依赖 JAR**：使用 ASM 读取 `modCompileOnly` 中每个 JAR 的 `@Mixin` 注解类及其 `interfaces`，使依赖模组注入的接口在编译期同样可见。
 4. **应用变换**：仅对确实包含目标类的 JAR（在 `compileClasspath` 中匹配 `Mindustry`、`core-`、`arc-core` 的 JAR 以及 `modCompileOnly` JAR）调用 `ClassTweaker.applyToJar(...)` 写出到 `build/smelter/tweaked/`。
 
-因此，在模组源码中为 `@Mixin` 类加上 `implements MyInterface` 即可，**不需要**再在 Mixin 配置 JSON 里重复手写 `interfaces` 列表。
+在模组源码中为 `@Mixin` 类直接写 `implements MyInterface`，即可在编译期和 IDE 中无缝把目标类当作该接口使用。
 
 ## 内置任务
 

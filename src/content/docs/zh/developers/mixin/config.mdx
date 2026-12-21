@@ -140,8 +140,8 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
 
 **特殊键 `"*"`**：永远匹配，等价于"所有版本都应用"。
 
-<Aside type="tip" title="无需在 JSON 中填写 interfaces">
-	使用 [`copper.smelter`](/zh/developers/getting-started/#构建配置coppersmelter) 插件时，Smelter 会自动扫描模组的 Mixin 源码（`@Mixin` + `implements`）以及依赖 JAR 的 Mixin 字节码并完成编译期接口注入，不需要在配置 JSON 中重复维护 `interfaces`。
+<Aside type="tip" title="编译期接口注入由 Smelter 自动完成">
+	使用 [`copper.smelter`](/zh/developers/smelter/) 插件时，Smelter 会自动扫描模组的 `@Mixin` 源码（`implements`）以及 `modCompileOnly` 依赖 JAR 中的 Mixin 字节码，在编译期将接口织入目标类，IDE 中可直接识别。
 </Aside>
 
 ### `access`（可选）

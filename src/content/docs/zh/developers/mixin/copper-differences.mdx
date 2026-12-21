@@ -5,7 +5,7 @@ description: Copper 使用的修改版 Mixin（MDTCopper/Mixin）与 Minecraft �
 
 import { Aside } from '@astrojs/starlight/components';
 
-Copper 使用的 Mixin 是 **SpongePowered Mixin 0.8.7 的修改版**（仓库：[MDTCopper/Mixin](https://github.com/MDTCopper/Mixin)），版本号 `0.2.x`。它删去了与 Minecraft 相关的代码，移除了 Guava 运行时依赖，支持按容器作用域隔离的全局单引擎架构，调整了若干默认值，并扩展了 Java 版本支持。
+Copper 使用的 Mixin 是 **SpongePowered Mixin 0.8.7 的修改版**（仓库：[MDTCopper/Mixin](https://github.com/MDTCopper/Mixin)），版本号 `0.2.x`。它去除了与 Minecraft 混淆及启动器耦合的部分，采用按容器作用域隔离的全局单引擎架构，调整了若干默认值，并扩展了 Java 17–27 支持。
 
 <Aside type="caution" title="Minecraft 经验可以迁移，但差异必须知道">
 	如果你在 Minecraft（Fabric/Forge）里写过 Mixin，大部分经验可以直接迁移。但下面这些差异**必须知道**，否则可能踩坑。
@@ -117,7 +117,7 @@ SpongePowered Mixin 定义了 `constraints` 表达式与 `IEnvironmentTokenProvi
 
 - **注解处理器**：自动配置适配 `remap = false` 且内置 MixinExtras `0.5.4` 的 `:processor`，无需手写 `annotationProcessor` 依赖；
 - **编译期 `access` 拓宽**：自动读取配置 JSON 的 `access` 节并在编译期对游戏/依赖类生效；
-- **自动接口注入**：编译期自动扫描模组 `@Mixin` 源码的 `implements` 接口以及依赖 JAR 的 Mixin 字节码，**无需**在 JSON 中重复填写 `interfaces`；
+- **自动接口注入**：编译期自动扫描模组 `@Mixin` 源码的 `implements` 接口以及依赖 JAR 的 Mixin 字节码并织入目标类；
 - **运行与热交换**：提供 `runClient` / `runServer` 任务，共享 `$GRADLE_USER_HOME/caches/smelter/` 缓存并自动检测 JetBrains Runtime 开启增强热交换。
 
 ## 与 Minecraft（Sponge / Fabric）Mixin 差异速查
@@ -131,11 +131,11 @@ SpongePowered Mixin 定义了 `constraints` 表达式与 `IEnvironmentTokenProvi
 | 运行时隔离 | 单一全局 Mixin 环境 | 全局单引擎 + 容器级 `MixinScope`（独立 `ClassInfo` 与转换上下文） |
 | `mixins` 字段 | 类名数组 | 扁平数组、版本过滤对象或按端（`common`/`client`/`server`/`desktop`/`android`）划分 |
 | 访问拓宽 | 独立文件与工具（AccessWidener / AT） | 内置 Pre-Mixin `ClassTweaker`（统一配置 `access` 节，无版本过滤，缺失静默跳过） |
-| 接口注入 | 在 `fabric.mod.json` 的 `custom.loom:injected_interfaces` 声明 | `copper.smelter` 编译期自动扫描 `@Mixin` + `implements`，无需 JSON 配置 |
+| 接口注入 | 在 `fabric.mod.json` 的 `custom.loom:injected_interfaces` 声明 | `copper.smelter` 编译期自动扫描 `@Mixin` + `implements` 并自动织入 |
 | MixinExtras | 需自行引入依赖 | 内置 `0.5.4`（运行时 + `:processor`） |
 | 枚举扩展 | 无原生支持（需第三方工具/加载器扩展） | 原生支持直接用 `enum` 编写 `@Mixin` |
 | `constraints` Token | 需自行注册且无统一命名空间 | 内置 `CopperTokenProvider` + `options.mixin.tokenProviders` 命名空间隔离 |
-| Java 与依赖 | Java 21（原版 0.8.7），含 Guava | Java 17–27（ASM `9.10.1`），主运行时零 Guava |
+| Java 支持 | Java 21（原版 0.8.7） | Java 17–27（ASM `9.10.1`） |
 | Java agent | 需手动配置 `-javaagent` | 加载器自行启动（`Launcher-Agent-Class`），仅用于[调试模组](/zh/developers/cli/#调试模组) |
 | 构建插件 | Fabric Loom | [`copper.smelter`](/zh/developers/smelter/) |
 

@@ -50,7 +50,8 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
       "mixin": {
         "required": true,
         "configPriority": 1000,
-        "mixinPriority": 1000
+        "mixinPriority": 1000,
+        "tokenProviders": ["example.examplemod.MyTokenProvider"]
       },
       "access": {}
     }
@@ -184,6 +185,7 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
   - `plugin`：可选，Mixin 配置插件类名。
   - `injectors`：可选，注入器相关配置对象。
   - `overwrites`：可选，覆写相关配置对象。
+  - `tokenProviders`：可选，`string[]`。声明由该模组提供的自定义 `IEnvironmentTokenProvider` 实现类全限定名列表，自动注册到当前模组 ID 对应的命名空间下，供 `constraints` 运行时安全校验使用。
 - **`options.access`**：预留字段，供未来 `access` 相关选项使用。
 
 ## 版本过滤器写法速查

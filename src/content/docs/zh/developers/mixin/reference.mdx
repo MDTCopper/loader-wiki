@@ -296,24 +296,29 @@ public class MyTokenProvider implements IEnvironmentTokenProvider {
 
 3. **在 `constraints` 中引用 Token**：
 
-   - **使用自己的 Token**：直接写无前缀名称，如 `constraints = "API_VERSION(2+)"`（自动优先查找当前模组自己的命名空间）。
+   - **使用自己的 Token**：直接写无前缀名称，如 `constraints = "API_VERSION(2+)"`（无冒号时优先查找当前模组命名空间，未命中再回退到全局内置 Token）。
    - **使用其他模组的 Token**：加上目标模组 ID 前缀并用冒号分隔，如 `constraints = "other-mod:API_VERSION(2+)"`（大小写不敏感，统一转大写匹配；如果模组 ID 本身含冒号，按最后一个冒号切分）。
-   - **使用内置全局 Token**：`GAME_BUILD`、`GAME_NUMBER`、`MINDUSTRY`、`LOADER`、`JAVA`、`CLIENT`、`SERVER`、`DESKTOP` 均注册在全局命名空间，任何模组均可直接无前缀使用。
+   - **显式指定全局内置 Token**：使用前导冒号 `:TOKEN`（如 `:GAME_BUILD(159+)`、`:JAVA(17+)`）明确只查全局命名空间，跳过本模组的同名 Token；若本模组没有同名遮蔽，也可以直接无前缀使用。
 
 ```java
-// 使用本模组声明的 Token
+// 无冒号：优先查本模组命名空间，未命中再回退到全局
 @Inject(method = "init()V", at = @At("HEAD"), constraints = "API_VERSION(2+)")
 private void onApiV2(CallbackInfo ci) { }
 
-// 使用其他模组（other-mod）声明的 Token
+// 模组ID:TOKEN：仅查 other-mod 命名空间
 @Inject(method = "sync()V", at = @At("HEAD"), constraints = "other-mod:API_VERSION(2+)")
 private void onOtherModV2(CallbackInfo ci) { }
+
+// :TOKEN：明确仅查全局内置 Token（即使本模组定义了同名 Token 也不会遮蔽）
+@Inject(method = "load()V", at = @At("HEAD"), constraints = ":GAME_BUILD(159+)")
+private void onGlobalBuild(CallbackInfo ci) { }
 ```
 
 **解析与隔离规则**：
 
-- 无前缀时先查本模组命名空间，未命中再回退到全局内置 Token，不会串读其他模组的同名 Token。
-- 带 `模组ID:` 前缀时仅查询对应模组的命名空间，未命中不会回退到全局。
+- 无冒号（`TOKEN`）：先查本模组命名空间，未命中再回退到全局内置 Token，不会串读其他模组的同名 Token。
+- 前导冒号（`:TOKEN`）：明确只查全局内置 Token，不查本模组或任何其他模组的命名空间。
+- 指定前缀（`模组ID:TOKEN`）：仅查对应模组的命名空间，未命中不会回退到全局。
 
 **约束失败时的行为**：
 ```

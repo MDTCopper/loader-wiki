@@ -26,7 +26,7 @@ Copper 的 Mixin 引擎不是原版框架的简单移植，而是围绕 Mindustr
 4. **端侧感知与版本过滤**：同一份配置支持按运行端（`common` / `client` / `server`）与目标版本（游戏版本或 SemVer）筛选生效的 Mixin 类；
 5. **开箱即用的扩展能力**：原生内置 **MixinExtras `0.5.4`**（运行时与注解处理器一体，零额外依赖）与**枚举扩展（Enum Extension）**，无需引入第三方库即可编写高兼容性注入；
 6. **运行时 `constraints` 校验**：内置 `CopperTokenProvider` 提供 `JAVA`、`GAME_NUMBER`、`GAME_BUILD`/`MINDUSTRY`、`LOADER`、`CLIENT`/`SERVER` 等全局 Token，并支持通过 `options.mixin.tokenProviders` 声明模组私有命名空间的自定义 Provider（支持 `TOKEN`、`:TOKEN`、`模组ID:TOKEN` 三种解析规则）；
-7. **配合 `copper.smelter` 编译期协作**：使用官方 Gradle 插件 [`copper.smelter`](/zh/developers/smelter/) 时，编译期会自动应用 `access` 访问拓宽，并扫描 `@Mixin` 类的 `implements` 接口及依赖 JAR 的 Mixin 字节码完成编译期接口注入。
+7. **配合 `io.github.mdtcopper.smelter` 编译期协作**：使用官方 Gradle 插件 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 时，编译期会自动应用 `access` 访问拓宽，并扫描 `@Mixin` 类的 `implements` 接口及依赖 JAR 的 Mixin 字节码完成编译期接口注入。
 
 ## 工作流程
 
@@ -68,6 +68,6 @@ Copper 的 Mixin 支持 SpongePowered Mixin 的主流能力：
 
 - 如果完全没接触过 Mixin，从[入门教程](/zh/developers/mixin/intro/)开始读起；
 - 已经会写 Mixin，直接看[配置 JSON 详解](/zh/developers/mixin/config/)与[与 Minecraft Mixin 的差异](/zh/developers/mixin/copper-differences/)；
-- 想了解构建期 `access` 拓宽、接口注入与热交换调试，查看[快速开始 · `copper.smelter`](/zh/developers/smelter/)；
+- 想了解构建期 `access` 拓宽、接口注入与热交换调试，查看[快速开始 · `io.github.mdtcopper.smelter`](/zh/developers/smelter/)；
 - 需要查注解、`constraints` 与 Token Provider 用法，查[注解参考手册](/zh/developers/mixin/reference/)；
 - 想快速看例子，看[Mixin 示例](/zh/developers/mixin/examples/)。

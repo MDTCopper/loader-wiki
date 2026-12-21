@@ -20,7 +20,7 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 ### 准备
 
 <Steps>
-1. **声明 Mixin 目标。** 确保项目已应用 [`copper.smelter`](/zh/developers/smelter/) Gradle 插件（会自动配置 Mixin 注解处理器、内置 MixinExtras `0.5.4` 与编译期 `access` / 接口注入感知），并在 `copper.mod.json` 中声明 Mixin 目标：
+1. **声明 Mixin 目标。** 确保项目已应用 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) Gradle 插件（会自动配置 Mixin 注解处理器、内置 MixinExtras `0.5.4` 与编译期 `access` / 接口注入感知），并在 `copper.mod.json` 中声明 Mixin 目标：
 
 	```json
 	{
@@ -286,7 +286,7 @@ int v = acc.getPrivateField();
 - 纯访问器 Mixin（只含 `@Accessor`/`@Invoker`）写成 **interface**，实现类由 Mixin 自动生成。
 
 <Aside type="tip" title="单纯放宽可见性时优先用 access + smelter">
-	如果只是想读取 `private` 字段、调用 `private` 方法或去掉 `final`，直接在 Mixin 配置的 `access` 节声明并配合 [`copper.smelter`](/zh/developers/smelter/) 编译期加宽即可，无需编写样板化的 `@Accessor` / `@Invoker` 接口。
+	如果只是想读取 `private` 字段、调用 `private` 方法或去掉 `final`，直接在 Mixin 配置的 `access` 节声明并配合 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 编译期加宽即可，无需编写样板化的 `@Accessor` / `@Invoker` 接口。
 </Aside>
 
 ## 现代注入推荐：MixinExtras
@@ -417,7 +417,7 @@ java -jar CopperLoader.jar -G mindustry.jar --mixin-flag DEBUG_EXPORT
 
 ### 在 IDE 里调试
 
-使用 [`copper.smelter`](/zh/developers/smelter/) 插件时，直接以 Debug 模式运行 Gradle 任务 `runClient` 或 `runServer` 即可（自动管理缓存、热交换参数与调试类路径，见[快速开始 · 调试](/zh/developers/getting-started/#调试)）。
+使用 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 插件时，直接以 Debug 模式运行 Gradle 任务 `runClient` 或 `runServer` 即可（自动管理缓存、热交换参数与调试类路径，见[快速开始 · 调试](/zh/developers/getting-started/#调试)）。
 
 手动启动加载器时，也可以用 `--mod-debug-jar` 与 `--mod-debug-classpath` 指向已安装的 Jar 与编译输出：
 

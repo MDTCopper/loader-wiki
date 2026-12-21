@@ -39,7 +39,7 @@ import { Steps, Aside, FileTree } from '@astrojs/starlight/components';
 
 <FileTree>
 - my-mod/
-	- build.gradle — 使用 `copper.smelter` 插件声明版本、依赖与运行参数
+	- build.gradle — 使用 `io.github.mdtcopper.smelter` 插件声明版本、依赖与运行参数
 	- settings.gradle — 根项目名，决定产物 Jar 的文件名
 	- copper.mod.json — 模组元数据（必填；HJSON 写法为 copper.mod.hjson）
 	- icon.png — 模组图标（可选）
@@ -97,13 +97,33 @@ public class ExampleMod extends CopperMod {
 
 `registerPackets()` 之类的扩展方法都是可选的，用不到就删掉（见[主类与生命周期](/zh/developers/main-class/)）。`MyPatch` 是往 `Vars::finishLaunch` 注入一行日志的示例 Mixin：删掉它的同时，要一并删掉 `copper.mod.json` 里的 `mixins` 和 `res/assets/copper/mixins/`。
 
-## copper.smelter 构建配置
+## io.github.mdtcopper.smelter 构建配置
 
-Copper 提供官方 Gradle 插件 [smelter](https://github.com/MDTCopper/smelter)（插件 ID：`copper.smelter`），取代了以往手动编写的 `build.gradle` 样板代码、手动查询 `mixinVersion`、`downloadLoader`/`downloadMindustry`/`prepareDebug` 任务以及硬编码的 `.run/*.run.xml` 运行配置。完整 DSL 属性、任务、依赖配置与缓存机制见 [Smelter 构建插件](/zh/developers/smelter/)。
+Copper 提供官方 Gradle 插件 [smelter](https://github.com/MDTCopper/smelter)（插件 ID：`io.github.mdtcopper.smelter`），取代了以往手动编写的 `build.gradle` 样板代码、手动查询 `mixinVersion`、`downloadLoader`/`downloadMindustry`/`prepareDebug` 任务以及硬编码的 `.run/*.run.xml` 运行配置。完整 DSL 属性、任务、依赖配置与缓存机制见 [Smelter 构建插件](/zh/developers/smelter/)。
 
 ```groovy
+// settings.gradle
+pluginManagement {
+    repositories {
+        mavenLocal()
+        gradlePluginPortal()
+        mavenCentral()
+        maven { url = 'https://www.jitpack.io' }
+    }
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == 'io.github.mdtcopper.smelter') {
+                useModule("com.github.MDTCopper:smelter:${requested.version}")
+            }
+        }
+    }
+}
+```
+
+```groovy
+// build.gradle
 plugins {
-    id 'copper.smelter' version '0.1.0'
+    id 'io.github.mdtcopper.smelter' version '0.1.0'
 }
 
 smelter {
@@ -176,7 +196,7 @@ Smelter 会自动扫描模组自身的 Mixin 源码（`@Mixin` + `implements`）
 
 ## 调试
 
-使用 `copper.smelter` 后，无需硬编码 `.run/*.run.xml` 配置文件，直接通过 Gradle 任务即可启动客户端或服务端调试：
+使用 `io.github.mdtcopper.smelter` 后，无需硬编码 `.run/*.run.xml` 配置文件，直接通过 Gradle 任务即可启动客户端或服务端调试：
 
 ```bash
 ./gradlew runClient   # 启动客户端

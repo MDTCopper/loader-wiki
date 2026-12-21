@@ -1,11 +1,11 @@
 ---
 title: Smelter 构建插件
-description: Copper 官方 Gradle 插件（copper.smelter）完整参考：依赖管理、编译期 access 与接口注入、校验与一键运行调试。
+description: Copper 官方 Gradle 插件（io.github.mdtcopper.smelter）完整参考：依赖管理、编译期 access 与接口注入、校验与一键运行调试。
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-**Smelter**（插件 ID：`copper.smelter`，源码位于 [MDTCopper/smelter](https://github.com/MDTCopper/smelter)）是 Copper 的官方 Gradle 插件，专为 Mindustry / Copper 模组开发设计，集中解决三件事：
+**Smelter**（插件 ID：`io.github.mdtcopper.smelter`，源码位于 [MDTCopper/smelter](https://github.com/MDTCopper/smelter)）是 Copper 的官方 Gradle 插件，专为 Mindustry / Copper 模组开发设计，集中解决三件事：
 
 - **依赖与仓库管理**：自动配置 `mavenLocal()`、`mavenCentral()` 与 JitPack，并按版本注入 Copper Loader、Mixin 注解处理器、Mindustry 与 Arc 的编译期依赖。
 - **编译期字节码变换**：在 `compileJava` 前自动对游戏 Jar 及 `modCompileOnly` 依赖执行 ClassTweaker `access` 拓宽和 `@Mixin` 接口注入，使目标类在编译期和 IDE 中直接可见。
@@ -17,7 +17,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## 安装与仓库配置
 
-在 `settings.gradle` 中配置插件仓库（包括 `mavenLocal()`、`gradlePluginPortal()` 与 JitPack）：
+在 `settings.gradle` 中配置插件仓库（包括 `mavenLocal()`、`gradlePluginPortal()`、`mavenCentral()` 与 JitPack）及 `resolutionStrategy`：
 
 ```groovy
 // settings.gradle
@@ -25,19 +25,29 @@ pluginManagement {
     repositories {
         mavenLocal()
         gradlePluginPortal()
+        mavenCentral()
         maven { url = 'https://www.jitpack.io' }
+    }
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == 'io.github.mdtcopper.smelter') {
+                useModule("com.github.MDTCopper:smelter:${requested.version}")
+            }
+        }
     }
 }
 
 rootProject.name = 'my-mod'
 ```
 
+由于 JitPack 按 GitHub 坐标发布制品，Gradle 会通过上述 `resolutionStrategy` 将插件 ID `io.github.mdtcopper.smelter` 映射到模块 `com.github.MDTCopper:smelter:${requested.version}`，再读取该 JAR 内的 `META-INF/gradle-plugins/io.github.mdtcopper.smelter.properties` 找到插件实现类并完成加载。
+
 在 `build.gradle` 中应用插件并声明 `smelter { ... }` 配置块：
 
 ```groovy
 // build.gradle (Groovy DSL)
 plugins {
-    id 'copper.smelter' version '0.1.0'
+    id 'io.github.mdtcopper.smelter' version '0.1.0'
 }
 
 smelter {
@@ -51,7 +61,7 @@ Kotlin DSL 写法：
 ```kotlin
 // build.gradle.kts (Kotlin DSL)
 plugins {
-    id("copper.smelter") version "0.1.0"
+    id("io.github.mdtcopper.smelter") version "0.1.0"
 }
 
 smelter {

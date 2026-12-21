@@ -6,14 +6,14 @@ description: Copper Mixin 实战示例与常用注入写法合集。
 import { Aside } from '@astrojs/starlight/components';
 
 <Aside type="note" title="关于本文">
-	前半部分为面向 **Copper + `copper.smelter`** 的现代实战示例（MixinExtras、`access`、枚举扩展与 `constraints`）；后半部分通用注入点示例整理自 [Fabric Wiki](https://wiki.fabricmc.net/zh_cn:tutorial:mixin_examples)，所有注解在 Copper 中均默认 `remap = false`。
+	前半部分为面向 **Copper + `io.github.mdtcopper.smelter`** 的现代实战示例（MixinExtras、`access`、枚举扩展与 `constraints`）；后半部分通用注入点示例整理自 [Fabric Wiki](https://wiki.fabricmc.net/zh_cn:tutorial:mixin_examples)，所有注解在 Copper 中均默认 `remap = false`。
 </Aside>
 
 ## Copper 实战示例
 
 ### 统一配置 JSON V1 与 `access` 配合 `smelter`
 
-使用 `access` 放宽成员访问权限、使用 `options.mixin` 配置 Mixin 行为，并配合 [`copper.smelter`](/zh/developers/smelter/) 在编译期自动完成访问拓宽与 `@Mixin` 接口注入：
+使用 `access` 放宽成员访问权限、使用 `options.mixin` 配置 Mixin 行为，并配合 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 在编译期自动完成访问拓宽与 `@Mixin` 接口注入：
 
 ```json
 {
@@ -46,10 +46,10 @@ import { Aside } from '@astrojs/starlight/components';
 }
 ```
 
-配置中声明的 `access` 会在 Mixin 注入前由 Pre-Mixin `ClassTweaker` 执行（无版本过滤，目标缺失自动静默跳过）；使用 `copper.smelter` 时，模组源码在编译期也能直接访问已拓宽的成员：
+配置中声明的 `access` 会在 Mixin 注入前由 Pre-Mixin `ClassTweaker` 执行（无版本过滤，目标缺失自动静默跳过）；使用 `io.github.mdtcopper.smelter` 时，模组源码在编译期也能直接访问已拓宽的成员：
 
 ```java
-// 配合 access.accessible 与 copper.smelter，无需 @Accessor 接口
+// 配合 access.accessible 与 io.github.mdtcopper.smelter，无需 @Accessor 接口
 boolean fogEnabled = Vars.renderer.fog;
 ```
 

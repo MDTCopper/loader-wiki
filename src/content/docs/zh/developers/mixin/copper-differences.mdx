@@ -81,7 +81,7 @@ public abstract class MyPatch { ... }
 - 支持 `accessible`（转为 `public`）、`extendable`（移除类/方法的 `final`）、`mutable`（移除字段的 `final`），并支持按端（`common`/`client`/`server`）分组；
 - 在 Mixin 注入**之前**由 Pre-Mixin `ClassTweaker` 执行，确保 Mixin 类与模组代码都能看到拓宽后的成员；
 - **无版本过滤**：目标类/成员存在时自动应用，不存在时静默跳过；
-- 配合 [`copper.smelter`](/zh/developers/smelter/) 插件时，编译期也会对目标依赖应用相同的 `access` 拓宽，无需再为单纯放宽可见性编写样板化的 `@Accessor` / `@Invoker`。
+- 配合 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 插件时，编译期也会对目标依赖应用相同的 `access` 拓宽，无需再为单纯放宽可见性编写样板化的 `@Accessor` / `@Invoker`。
 
 ## 命名空间隔离的 `constraints` 与 Token Provider
 
@@ -111,9 +111,9 @@ SpongePowered Mixin 定义了 `constraints` 表达式与 `IEnvironmentTokenProvi
 - 不要在 Jar 里放原版风格的 `mixins.json`（不会生效），一切以 `copper.mod.json` + `assets/copper/` 下的统一 V1 配置为准（见[配置 JSON 详解](/zh/developers/mixin/config/)）；
 - 不同目标容器的注入互不干扰；同一目标容器内，注入顺序由配置优先级（`options.mixin.configPriority` / `mixinPriority`）与登记顺序决定。
 
-## 构建插件协作：`copper.smelter` 与 Fabric Loom
+## 构建插件协作：`io.github.mdtcopper.smelter` 与 Fabric Loom
 
-在 Fabric 开发中，开发者依赖 **Fabric Loom** 完成反混淆映射、AccessWidener 应用、接口注入、注解处理器配置和运行调试。在 Copper 中，对应的角色由官方 Gradle 插件 [`copper.smelter`](/zh/developers/smelter/) 承担（但更轻量，因为没有混淆与映射步骤）：
+在 Fabric 开发中，开发者依赖 **Fabric Loom** 完成反混淆映射、AccessWidener 应用、接口注入、注解处理器配置和运行调试。在 Copper 中，对应的角色由官方 Gradle 插件 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 承担（但更轻量，因为没有混淆与映射步骤）：
 
 - **注解处理器**：自动配置适配 `remap = false` 且内置 MixinExtras `0.5.4` 的 `:processor`，无需手写 `annotationProcessor` 依赖；
 - **编译期 `access` 拓宽**：自动读取配置 JSON 的 `access` 节并在编译期对游戏/依赖类生效；
@@ -131,13 +131,13 @@ SpongePowered Mixin 定义了 `constraints` 表达式与 `IEnvironmentTokenProvi
 | 运行时隔离 | 单一全局 Mixin 环境 | 全局单引擎 + 容器级 `MixinScope`（独立 `ClassInfo` 与转换上下文） |
 | `mixins` 字段 | 类名数组 | 扁平数组、版本过滤对象或按端（`common`/`client`/`server`）划分 |
 | 访问拓宽 | 独立文件与工具（AccessWidener / AT） | 内置 Pre-Mixin `ClassTweaker`（统一配置 `access` 节，无版本过滤，缺失静默跳过） |
-| 接口注入 | 在 `fabric.mod.json` 的 `custom.loom:injected_interfaces` 声明 | `copper.smelter` 编译期自动扫描 `@Mixin` + `implements` 并自动织入 |
+| 接口注入 | 在 `fabric.mod.json` 的 `custom.loom:injected_interfaces` 声明 | `io.github.mdtcopper.smelter` 编译期自动扫描 `@Mixin` + `implements` 并自动织入 |
 | MixinExtras | 需自行引入依赖 | 内置 `0.5.4`（运行时 + `:processor`） |
 | 枚举扩展 | 无原生支持（需第三方工具/加载器扩展） | 原生支持直接用 `enum` 编写 `@Mixin` |
 | `constraints` Token | 需自行注册且无统一命名空间 | 内置 `CopperTokenProvider` + `options.mixin.tokenProviders` 命名空间隔离 |
 | Java 支持 | Java 21（原版 0.8.7） | Java 17–27（ASM `9.10.1`） |
 | Java agent | 需手动配置 `-javaagent` | 加载器自行启动（`Launcher-Agent-Class`），仅用于[调试模组](/zh/developers/cli/#调试模组) |
-| 构建插件 | Fabric Loom | [`copper.smelter`](/zh/developers/smelter/) |
+| 构建插件 | Fabric Loom | [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) |
 
 ## 实用建议
 

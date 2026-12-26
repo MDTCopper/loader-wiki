@@ -24,7 +24,7 @@ Mixin 通过在类加载时改写字节码来解决这些问题。
 - 支持按运行端（`common` / `client` / `server`）和目标版本（游戏版本或 SemVer）筛选生效的 Mixin 类。
 - 内置 MixinExtras `0.5.4`（运行时与注解处理器一体）与原生枚举扩展（直接用 `enum` 编写 `@Mixin`）。
 - 支持运行时 `constraints` 校验：内置全局 `MixinTokenProvider`，并支持通过 `options.mixin.tokenProviders` 注册按模组 ID 命名空间隔离的自定义 Provider。
-- 配合 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 时，编译期自动应用 `access` 拓宽，并扫描 `@Mixin` 类的 `implements` 接口及依赖 JAR 的 Mixin 字节码完成接口注入。
+- 配合 [`com.github.MDTCopper.smelter`](/zh/developers/smelter/) 时，编译期自动应用 `access` 拓宽，并扫描 `@Mixin` 类的 `implements` 接口及依赖 JAR 的 Mixin 字节码完成接口注入。
 
 ## 工作流程
 

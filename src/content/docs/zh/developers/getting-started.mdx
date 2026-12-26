@@ -36,7 +36,7 @@ import { Steps, Aside, FileTree } from '@astrojs/starlight/components';
 
 <FileTree>
 - my-mod/
-	- build.gradle — 使用 `io.github.mdtcopper.smelter` 插件配置版本与依赖
+	- build.gradle — 使用 `com.github.MDTCopper.smelter` 插件配置版本与依赖
 	- settings.gradle — 根项目名，决定产物 Jar 文件名
 	- copper.mod.json — 模组元数据（必填；HJSON 写法为 copper.mod.hjson）
 	- icon.png — 模组图标（可选）
@@ -92,7 +92,7 @@ public class ExampleMod extends CopperMod {
 
 ## 构建配置（Smelter）
 
-模板使用官方 Gradle 插件 [Smelter](https://github.com/MDTCopper/smelter)（`io.github.mdtcopper.smelter`）管理 Mindustry、Arc、Copper Loader 和 Mixin 依赖，并在编译期自动执行 `access` 拓宽与 Mixin 接口注入。
+模板使用官方 Gradle 插件 [Smelter](https://github.com/MDTCopper/smelter)（`com.github.MDTCopper.smelter`）管理 Mindustry、Arc、Copper Loader 和 Mixin 依赖，并在编译期自动执行 `access` 拓宽与 Mixin 接口注入。
 
 ```groovy
 // settings.gradle
@@ -103,20 +103,13 @@ pluginManagement {
         mavenCentral()
         maven { url = 'https://www.jitpack.io' }
     }
-    resolutionStrategy {
-        eachPlugin {
-            if (requested.id.id == 'io.github.mdtcopper.smelter') {
-                useModule("com.github.MDTCopper:smelter:${requested.version}")
-            }
-        }
-    }
 }
 ```
 
 ```groovy
 // build.gradle
 plugins {
-    id 'io.github.mdtcopper.smelter' version '0.1.0'
+    id 'com.github.MDTCopper.smelter' version '739f48b' // 尚未发布正式版，填写目标 commit hash
 }
 
 smelter {

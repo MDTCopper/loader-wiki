@@ -5,13 +5,13 @@ description: Copper Mixin 实战示例与常用注入写法合集。
 
 import { Aside } from '@astrojs/starlight/components';
 
-前半部分为 Copper 与 `io.github.mdtcopper.smelter` 的常用写法（MixinExtras、`access`、枚举扩展、运行时 `constraints`）；后半部分通用注入点示例整理自 [Fabric Wiki](https://wiki.fabricmc.net/zh_cn:tutorial:mixin_examples)，所有注解在 Copper 中默认 `remap = false`。
+前半部分为 Copper 与 `com.github.MDTCopper.smelter` 的常用写法（MixinExtras、`access`、枚举扩展、运行时 `constraints`）；后半部分通用注入点示例整理自 [Fabric Wiki](https://wiki.fabricmc.net/zh_cn:tutorial:mixin_examples)，所有注解在 Copper 中默认 `remap = false`。
 
 ## Copper 示例
 
 ### V1 配置与 `access` 配合 Smelter
 
-在配置中使用 `access` 放宽成员访问权限，配合 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 在编译期自动拓宽：
+在配置中使用 `access` 放宽成员访问权限，配合 [`com.github.MDTCopper.smelter`](/zh/developers/smelter/) 在编译期自动拓宽：
 
 ```json
 {

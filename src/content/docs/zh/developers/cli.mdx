@@ -121,7 +121,7 @@ java -jar CopperLoader.jar -G mindustry.jar \
 - 编译输出只替换当前调试模组的类，不影响其他模组和游戏本体；对该模组的 Mixin 目标注入会同步更新。
 - 元数据 `copper.mod.json` 仍从 Jar 读取，修改元数据或 Mixin 配置后需要重新打包并重启。
 
-热交换代理由加载器自行拉起，无需手动传入 `-javaagent`。使用 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 时，直接运行 `./gradlew runClient` 或 `./gradlew runServer` 即可自动拼接上述参数（见[快速开始 · 调试](/zh/developers/getting-started/#调试)）。
+热交换代理由加载器自行拉起，无需手动传入 `-javaagent`。使用 [`com.github.MDTCopper.smelter`](/zh/developers/smelter/) 时，直接运行 `./gradlew runClient` 或 `./gradlew runServer` 即可自动拼接上述参数（见[快速开始 · 调试](/zh/developers/getting-started/#调试)）。
 
 ## Android 端
 

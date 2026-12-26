@@ -26,7 +26,7 @@ Copper 使用基于 SpongePowered Mixin 0.8.7 修改的 [MDTCopper/Mixin](https:
 所有面向 Minecraft 的配置项（`refmap`、混淆映射、`MixinPlatformAgent` 等）在 Copper 中均无效，不要在配置中使用。
 
 <Aside type="note" title="MixinAgent 的用途">
-	修改版保留了 `MixinAgent`（`tools.agent.*`），仅用于[调试模组](/zh/developers/cli/#调试模组)时的类重定义与热交换。standalone 加载器通过 Manifest 中的 `Launcher-Agent-Class` 自动拉起 agent，无需手动添加 `-javaagent`。正常的模组加载与注入仍走容器的类加载管线。
+	修改版保留了 `MixinAgent`（`tools.agent.*`），加载器侧由 `HotSwapAgent` 接入，仅用于[调试模组](/zh/developers/cli/#调试模组)时的类重定义与热交换。standalone 加载器通过 Manifest 中的 `Launcher-Agent-Class` 自动拉起 agent，无需手动添加 `-javaagent`。正常的模组加载与注入仍走容器的类加载管线。
 </Aside>
 
 ## 默认值调整
@@ -69,7 +69,7 @@ Copper 将访问拓宽整合到了 V1 Mixin 配置的 `access` 节中，不需�
 - 支持 `accessible`（改为 `public`）、`extendable`（移除类/方法的 `final`）和 `mutable`（移除字段的 `final`），支持按 `common` / `client` / `server` 分端。
 - 在 Mixin 注入前通过 `MixinCoprocessorTweaker` 执行，确保 Mixin 类与模组代码都能访问拓宽后的成员。
 - 不做版本过滤，目标类或成员不存在时静默跳过。
-- 配合 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 时，编译期会同步应用 `access` 拓宽，单纯放宽可见性时无需再写样板化的 `@Accessor` / `@Invoker`。
+- 配合 [`com.github.MDTCopper.smelter`](/zh/developers/smelter/) 时，编译期会同步应用 `access` 拓宽，单纯放宽可见性时无需再写样板化的 `@Accessor` / `@Invoker`。
 
 ## 命名空间隔离的 `constraints` 与 Token Provider
 
@@ -96,7 +96,7 @@ Copper 通过 `META-INF/services` 注册自有服务 `copper.loader.mixin.MixinE
 
 ## 构建插件：Smelter 与 Fabric Loom
 
-[`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 承担类似于 Fabric Loom 的职责，但由于 Mindustry 没有混淆映射，配置更轻量：自动引入适配 `remap = false` 且内置 MixinExtras `0.5.4` 的 `:processor`、在编译期应用 `access` 拓宽、自动扫描源码与依赖 JAR 中的 `@Mixin` 接口注入，并提供带全局缓存与 JBR 热交换检测的 `runClient` / `runServer` 任务。
+[`com.github.MDTCopper.smelter`](/zh/developers/smelter/) 承担类似于 Fabric Loom 的职责，但由于 Mindustry 没有混淆映射，配置更轻量：自动引入适配 `remap = false` 且内置 MixinExtras `0.5.4` 的 `:processor`、在编译期应用 `access` 拓宽、自动扫描源码与依赖 JAR 中的 `@Mixin` 接口注入，并提供带全局缓存与 JBR 热交换检测的 `runClient` / `runServer` 任务。
 
 ## 差异速查
 
@@ -116,4 +116,4 @@ Copper 通过 `META-INF/services` 注册自有服务 `copper.loader.mixin.MixinE
 | `constraints` Token | 需自行注册且无命名空间 | 内置 `MixinTokenProvider` + `options.mixin.tokenProviders` 命名空间隔离 |
 | Java 支持 | Java 21（原版 0.8.7） | Java 17–27（ASM `9.10.1`） |
 | Java agent | 需手动配置 `-javaagent` | 加载器自行启动（`Launcher-Agent-Class`），仅用于调试 |
-| 构建插件 | Fabric Loom | [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) |
+| 构建插件 | Fabric Loom | [`com.github.MDTCopper.smelter`](/zh/developers/smelter/) |

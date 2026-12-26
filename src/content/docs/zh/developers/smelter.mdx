@@ -1,11 +1,11 @@
 ---
 title: Smelter 构建插件
-description: Copper 官方 Gradle 插件（io.github.mdtcopper.smelter）完整参考：依赖管理、编译期 access 与接口注入、校验与一键运行调试。
+description: Copper 官方 Gradle 插件（com.github.MDTCopper.smelter）完整参考：依赖管理、编译期 access 与接口注入、校验与一键运行调试。
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-[Smelter](https://github.com/MDTCopper/smelter)（插件 ID：`io.github.mdtcopper.smelter`）是 Copper 的官方 Gradle 插件，提供依赖管理、编译期 `access` 拓宽与 Mixin 接口注入、元数据校验以及 `runClient` / `runServer` 调试任务。
+[Smelter](https://github.com/MDTCopper/smelter)（插件 ID：`com.github.MDTCopper.smelter`）是 Copper 的官方 Gradle 插件，提供依赖管理、编译期 `access` 拓宽与 Mixin 接口注入、元数据校验以及 `runClient` / `runServer` 调试任务。
 
 <Aside type="note" title="环境要求">
 	Smelter 以 Java 17 编译，应用后会自动启用 `java-library` 插件。运行调试需使用满足目标游戏和加载器要求的 JDK（加载器支持 Java 17–27，Mindustry v9 起要求 Java 25）。
@@ -13,7 +13,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## 安装与配置
 
-在 `settings.gradle` 中配置插件仓库和 `resolutionStrategy`：
+在 `settings.gradle` 中添加 JitPack 插件仓库（插件 ID 与 JitPack 坐标对齐，无需额外配置 `resolutionStrategy`）：
 
 ```groovy
 // settings.gradle
@@ -24,31 +24,22 @@ pluginManagement {
         mavenCentral()
         maven { url = 'https://www.jitpack.io' }
     }
-    resolutionStrategy {
-        eachPlugin {
-            if (requested.id.id == 'io.github.mdtcopper.smelter') {
-                useModule("com.github.MDTCopper:smelter:${requested.version}")
-            }
-        }
-    }
 }
 
 rootProject.name = 'my-mod'
 ```
 
-JitPack 按 GitHub 坐标发布构件，因此需要通过 `resolutionStrategy` 将插件 ID 映射到 `com.github.MDTCopper:smelter:${requested.version}`。
-
-在 `build.gradle` 中应用插件并配置 `smelter` 块：
+在 `build.gradle` 中应用插件并配置 `smelter` 块（当前 Smelter 与 Loader 均尚未发布正式 tag，版本号填写 JitPack 可解析的 commit hash）：
 
 ```groovy
 // build.gradle (Groovy DSL)
 plugins {
-    id 'io.github.mdtcopper.smelter' version '0.1.0'
+    id 'com.github.MDTCopper.smelter' version '739f48b'
 }
 
 smelter {
     gameVersion = 'v160.9'
-    loaderVersion = '7a6a312' // 当前仅提供快照，填写目标 commit hash
+    loaderVersion = '7a6a312'
 }
 ```
 
@@ -57,7 +48,7 @@ Kotlin DSL 写法：
 ```kotlin
 // build.gradle.kts (Kotlin DSL)
 plugins {
-    id("io.github.mdtcopper.smelter") version "0.1.0"
+    id("com.github.MDTCopper.smelter") version "739f48b"
 }
 
 smelter {

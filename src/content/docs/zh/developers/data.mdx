@@ -178,7 +178,7 @@ public class ExampleMod extends CopperMod {
 
 ### 翻译模组元数据
 
-`Copper.translateModMeta(clazz, bundle)` 会使用独立 bundle 翻译模组的 `name`、`author`、`description` 和 `subtitle`，并同步到原版模组注册表（注意：当前 `loader` 源码中同步到原版 `Vars.mods` 时存在已知缺陷，四个字段均误读了 `mod.name` 键，待后续版本修复）：
+`Copper.translateModMeta(clazz, bundle)` 会使用独立 bundle 翻译模组的 `name`、`author`、`description` 和 `subtitle`，并同步到原版模组注册表：
 
 ```java
 public class ExampleMod extends CopperMod {

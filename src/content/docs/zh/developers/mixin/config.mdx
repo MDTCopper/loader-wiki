@@ -121,7 +121,7 @@ Copper 使用统一的 `{ "version": 1, "config": { ... } }` 格式配置 Mixin�
 
 加载器读取目标容器的版本号后，先选出当前运行端生效的端键，再逐条匹配版本过滤器键（目标为游戏本体时使用[游戏版本过滤器](/zh/developers/versions/#游戏版本与游戏版本过滤器)，目标为其他模组时使用 [SemVer 过滤器](/zh/developers/versions/#semver-过滤器表达式语法)），最后将所有命中的条目去重合并。键 `"*"` 始终匹配。
 
-使用 [`com.github.MDTCopper.smelter`](/zh/developers/smelter/) 时，插件会自动扫描模组 `@Mixin` 源码的 `implements` 接口以及 `modCompileOnly` 依赖 JAR 中的 Mixin 字节码，在编译期完成接口织入。注意：`smelter` 当前源码扫描仅解析扁平数组或单层对象中的数组值（嵌套的端+版本对象或单字符串条目会被跳过；`modCompileOnly` 依赖 JAR 通过 ASM 字节码扫描，不受此限制）。
+使用 [`com.github.MDTCopper.smelter`](/zh/developers/smelter/) 时，插件会自动扫描模组 `@Mixin` 源码的 `implements` 接口以及 `modCompileOnly` 依赖 JAR 中的 Mixin 字节码，在编译期完成接口织入。
 
 ### `access`
 

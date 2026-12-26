@@ -19,7 +19,7 @@ Copper 模组元数据的 `version` 和加载器版本均遵循 `major.minor.pat
 | `minor` | 向后兼容的新增功能 |
 | `patch` | 向后兼容的问题修复 |
 
-解析规则：按 `.` 拆分，缺省分量补 `0`（如 `"1.2"` 解析为 `1.2.0`，`"1"` 解析为 `1.0.0`），每个分量须为整数，比较时按 `major` → `minor` → `patch` 依次进行。
+解析规则：按 `.` 拆分，仅读取前 3 段（超出部分会被静默忽略），缺省分量补 `0`（如 `"1.2"` 解析为 `1.2.0`，`"1"` 解析为 `1.0.0`），每个分量须为整数，比较时按 `major` → `minor` → `patch` 依次进行。
 
 ```json
 "version": "1.0.0"
@@ -77,7 +77,7 @@ Copper 模组元数据的 `version` 和加载器版本均遵循 `major.minor.pat
 | 分组 | `(>=1.0.0 && <2.0.0) \|\| 3.0.0` | 括号控制优先级 |
 | 隐式与 | `>=1.0.0 <2.0.0` | 相邻条件间省略运算符视为 `&&` |
 
-空字符串、缺省值或 `*` 均表示匹配任意版本。
+空字符串、缺省值或 `*` 均表示匹配任意版本。注意：`&&`、`||` 与隐式与的优先级完全相同，解析器严格按从左到右结合（例如 `A || B && C` 会解析为 `(A || B) && C`），混用逻辑运算符时请务必显式加括号。
 
 ```json
 "dependencies": {
@@ -97,7 +97,7 @@ Copper 模组元数据的 `version` 和加载器版本均遵循 `major.minor.pat
 | id | 匹配对象 | 版本来源 |
 | -- | ---- | ---- |
 | `mindustry` | 游戏本体 | 从游戏 Jar 的 `version.properties` 解析 |
-| `loader` | Copper 加载器 | 加载器自身版本（与 `copper:core` 等效） |
+| `loader` | Copper 加载器 | 加载器自身数值版本（与 `copper:core` 等效；快照构建日志显示为 `snapshot+<commit>` 或 `snapshot+custom`，依赖校验仍按数值 SemVer 比较） |
 
 ```json
 "dependencies": {
@@ -125,7 +125,7 @@ Copper 模组元数据的 `version` 和加载器版本均遵循 `major.minor.pat
 | 大版本号 | `vX`（如 `v7`、`v8`、`v*`） | 匹配所有渠道的大版本号 | `v8`、`>=v8` |
 
 <Aside type="caution" title="正式版编号与 BE 构建号不可混用">
-	正式版编号与 BE 构建号各自独立（`>=159` 不会匹配 BE，`>=27179` 也不会匹配正式版）。使用区间 `A - B` 时两端必须采用同一种记法（如 `146 - 159` 或 `24369 - 27179`），混用会在解析时报错。需要同时兼容正式版和 BE 时请用 `||` 组合，例如 `>=146 || >=24369`。
+	正式版编号与 BE 构建号各自独立（`>=159` 不会匹配 BE，`>=27179` 也不会匹配正式版），边界值 `4000` 会被视为歧义构建号。使用区间 `A - B` 时两端必须采用同一种记法（如 `146 - 159` 或 `24369 - 27179`）：直接构造 `GameVersionFilter` 时混用会抛异常，但在 `copper.mod.json` 中经 `VersionFilters.parseGame` 解析时会捕获异常并静默回退为字符串精确匹配，导致过滤条件永远无法匹配 `GameVersion`。需要同时兼容正式版和 BE 时请用 `||` 组合，例如 `>=146 || >=24369`。
 </Aside>
 
 ### 加载器支持的游戏版本
@@ -144,7 +144,7 @@ game version is rejected by copper:core : <游戏版本>
 
 | 情况 | 报错信息 |
 | ---- | -------- |
-| 依赖模组未安装 | `failed to find dependency for <本模组> : <依赖>` |
+| 依赖模组未安装 | `missing dependency <依赖> for mod <本模组>` |
 | 依赖版本不满足 | `dependency is not supported by <本模组> : <依赖> <版本>` |
 | 游戏版本不满足 | `game version is rejected by <本模组> : <游戏版本>` |
 | 加载器版本不满足 | `loader version is rejected by <本模组> : <加载器版本>` |

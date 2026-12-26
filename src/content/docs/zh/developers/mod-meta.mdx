@@ -81,7 +81,7 @@ Copper 模组使用 `copper.mod.json` 或 `copper.mod.hjson` 作为元数据文�
 模组唯一标识（字符串）。
 
 - 格式为 `作者:模组名`，必须包含且仅包含一个冒号 `:`。
-- 字符集遵循 Java 包名规则（字母、数字、下划线），禁止空格、`.`、`-`、`,`。
+- 禁止包含空格、`.`、`-`、`,`（当前校验器仅限制这些字符，不强制检查完整 Java 标识符字符集；由于 `main` 默认须以 `id` 的点形式开头，仍建议仅使用字母、数字和下划线）。
 - 禁止等于 `mindustry` / `loader`，或以 `mindustry:` / `loader:` 开头。
 
 `id` 同时决定模组在原版模组系统中的名称、内容 bundle 键与数据目录，映射规则见[命名与映射](/zh/developers/naming/)。
@@ -102,7 +102,7 @@ Copper 模组使用 `copper.mod.json` 或 `copper.mod.hjson` 作为元数据文�
 
 主类声明，支持字符串或 `{ "adapter": "<适配器名>", "value": "<目标声明>" }` 对象。
 
-使用字符串（或 `adapter` 为 `"default"`）时，必须为主类全限定名，且必须以 `id` 将冒号替换为点后的前缀开头（如 `id` 为 `example:examplemod` 时，需以 `example.examplemod.` 开头）：
+使用字符串（或对象形式省略 `adapter` / 显式指定 `"default"`）时，支持主类全限定名以及 `ClassName::FIELD` / `ClassName::method` 成员引用，且类名部分必须以 `id` 将冒号替换为点后的前缀开头（如 `id` 为 `example:examplemod` 时，需以 `example.examplemod.` 开头）：
 
 ```json
 "main": "example.examplemod.ExampleMod"
@@ -167,7 +167,7 @@ Copper 模组使用 `copper.mod.json` 或 `copper.mod.hjson` 作为元数据文�
 }
 ```
 
-运行时通过 `Mod` 实例读取（返回 `copper.loader.util.Jval`）：
+运行时通过 `Mod` 实例读取（返回 `copper.loader.util.Jval`，也可通过 `mod.getCustomValues()` 获取所有自定义条目的不可修改 `Map<String, Jval>` 视图）：
 
 ```java
 for (Mod mod : Loader.mods.getMods()) {
@@ -206,7 +206,7 @@ for (Mod mod : Loader.mods.getMods()) {
 
 | 写法 | 行为 |
 | ---- | ---- |
-| `pkg.ClassName` | 从本模组容器加载类并调用无参构造器，需实现或继承目标类型 |
+| `pkg.ClassName` | 从本模组容器加载类并调用无参构造器（构造器不能为 `private`，`package-private`/`protected` 会通过反射放开访问），需实现或继承目标类型 |
 | `pkg.ClassName::FIELD` | 读取静态字段，值必须非空且兼容目标类型 |
 | `pkg.ClassName::method` | 目标为函数式接口时适配匹配的静态方法；否则调用返回目标类型的无参静态工厂方法 |
 
@@ -223,7 +223,7 @@ if (Loader.mods.entrypoints.has("alice:modmenu")) {
 
     for (EntrypointContainer<ModMenuApi> c : Loader.mods.entrypoints.getContainers("alice:modmenu", ModMenuApi.class)) {
         String modId = c.getProvider().id;
-        ModMenuApi api = c.getEntrypoint();
+        ModMenuApi api = c.getEntrypoint(); // 另有 c.getDefinition()、c.getAdapter()
     }
 
     // 批量调用：单个失败不中断其余模组，最后汇总抛出 EntrypointException
@@ -261,7 +261,7 @@ if (Loader.mods.entrypoints.has("alice:modmenu")) {
 
 ### exports
 
-字符串数组，默认 `[]`。控制本模组对其他模组的类可见性。每条规则为 `"include <模式>"` 或 `"exclude <模式>"`，支持 `*` 和 `?` 通配符，按顺序从上到下匹配，首条命中的规则生效；未命中默认不可见。系统会在列表末尾自动追加 `include <id 的点形式>.*`。
+字符串数组，默认 `[]`。控制本模组对其他模组的类可见性。每条规则为 `"include <模式>"` 或 `"exclude <模式>"`（动作关键词不区分大小写，与模式之间须为单个空格，模式首尾不能为 `.`），支持 `*` 和 `?` 通配符，按顺序从上到下匹配，首条命中的规则生效；未命中默认不可见。系统会在列表末尾自动追加 `include <id 的点形式>.*`。
 
 ```json
 "exports": [
@@ -292,7 +292,7 @@ if (Loader.mods.entrypoints.has("alice:modmenu")) {
 
 ### mixins
 
-对象（目标模组 id → 配置路径），默认 `{}`。目标 id 可以是 `mindustry` 或任意已安装模组（含原版模组 `mindustry:<名>`），不能是 `loader`。配置路径相对于 `assets/copper/`，如 `"mixins/mindustry.json"` 指向 `assets/copper/mixins/mindustry.json`。配置文件语法见[Mixin 配置 JSON 详解](/zh/developers/mixin/config/)。
+对象（目标模组 id → 配置路径），默认 `{}`。目标 id 可以是 `mindustry` 或任意已安装模组（含原版模组 `mindustry:<名>`），不支持以 `loader` 为目标（声明 `loader` 时不会报错退出，而是按未找到目标打印警告并跳过）。配置路径相对于 `assets/copper/`，如 `"mixins/mindustry.json"` 指向 `assets/copper/mixins/mindustry.json`。配置文件语法见[Mixin 配置 JSON 详解](/zh/developers/mixin/config/)。
 
 ```json
 "mixins": {

@@ -2339,7 +2339,7 @@ private Object getFieldValue(SomeClass owner) {
 |------|------|
 | `TOKEN()` | token 必须存在，但可以为任意值 |
 | `TOKEN(n)` | 值等于 `n` |
-| `TOKEN(n+)` | 值大于等于 `n`（也可写为 `TOKEN(>=n)` 或 `TOKEN(n>)`） |
+| `TOKEN(n+)` | 值大于等于 `n`（也可写为 `TOKEN(>=n)`、`TOKEN(n>)` 或 `TOKEN(n-)`；同理 `TOKEN(n<)` 等价于 `TOKEN(<=n)`） |
 | `TOKEN(<n)` | 值小于 `n` |
 | `TOKEN(<=n)` | 值小于等于 `n` |
 | `TOKEN(>n)` | 值大于 `n` |
@@ -2390,7 +2390,7 @@ private void onNewLoader(CallbackInfo ci) { }
 package com.example.ext;
 
 import org.spongepowered.asm.mixin.MixinEnvironment;
-import org.spongepowered.asm.service.IEnvironmentTokenProvider;
+import org.spongepowered.asm.mixin.extensibility.IEnvironmentTokenProvider;
 
 public class MyTokenProvider implements IEnvironmentTokenProvider {
     public static final int API_VERSION = 2;

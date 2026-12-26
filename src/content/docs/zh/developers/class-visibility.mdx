@@ -112,9 +112,9 @@ Copper 将隔离细化到可见性层面：每个 Copper 模组、游戏本体�
 }
 ```
 
-- `imports` 的键必须是已在 `dependencies` 中声明的模组 id。
+- `imports` 仅对已在 `dependencies` 中声明的模组生效；未在 `dependencies` 中声明的键会被静默忽略（不会报错）。
 - 值可以是单条规则或规则数组，匹配语法与 `exports` 相同（从上到下匹配）。
-- 命中 `include` 的类即使目标模组未导出，当前模组也可以加载。
+- `imports` 与目标模组的 `exports` 为逻辑或关系（`exported || imported`）：命中 `include` 可额外放行对方未导出的类，但无法通过 `exclude` 屏蔽对方已经 `exports` 的类。
 
 常见用途包括为未导出内部类的依赖编写补丁，以及访问原版 Mindustry 模组的类。原版模组没有 `exports` 配置，默认不对 Copper 模组导出任何类，因此声明依赖后必须同时配置 `imports`：
 

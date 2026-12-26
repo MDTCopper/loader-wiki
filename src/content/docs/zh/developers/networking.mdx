@@ -92,7 +92,7 @@ public void handleServer(NetConnection con) {
 ## 注意事项
 
 1. 客户端与服务端必须注册相同的数据包。
-2. 子 id 按注册顺序分配，客户端与服务端需保持一致的模组集合与注册顺序。
+2. 子 id 按注册顺序分配，客户端与服务端需保持一致的模组集合与注册顺序；`registerPacket` 不校验 65536 上限（超出 65535 会按 16 位截断回绕），接收端遇到不足 2 字节的异常载荷会静默忽略。
 3. 按需覆写 `allow(boolean server)` 控制客户端/服务端的收发权限。
 4. `ExtendedPacket` 会将 `getPriority()` 等语义委托给内部数据包，不要改动其他原版行为约定。
 5. 原版模式（`--vanilla`）下不会调用 `registerPackets()`，扩展数据包不可用（见[加载器命令行 · 原版模式](/zh/developers/cli/#原版模式)）。

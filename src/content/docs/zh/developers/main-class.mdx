@@ -66,7 +66,7 @@ public class MyMod extends CopperMod {
 }
 ```
 
-该方法为可选，适用于需要在游戏启动前完成、且不依赖主类实例的早期初始化（例如为早期 Mixin 准备静态状态）。
+该方法为可选，适用于需要在游戏启动前完成、且不依赖主类实例的早期初始化（例如为早期 Mixin 准备静态状态）。加载器会取 `main` 中 `::` 之前的类名并通过 `loadPublicOwnClass` 加载（受 `exports` 过滤），因此切勿在 `exports` 中排除主类，否则 `default` 适配器会直接报 `main class is not found`，自定义适配器则会静默跳过 `bootstrap()`。
 
 ### 游戏加载模组时
 
@@ -139,15 +139,15 @@ public class ExampleMod extends CopperMod {
 | `Copper.getDataFolder()` | 加载器数据目录（`<数据目录>/copper`） |
 | `Copper.getModsFolder()` | Copper 模组目录（`<数据目录>/copper/mods`） |
 | `Copper.getModsDataFolder()` | Copper 模组数据总目录（`<数据目录>/copper/datas`） |
-| `Copper.getMod(Class)` | 通过类所属的容器反查模组描述符 |
-| `Copper.getModNonNull(Class)` | 同上，找不到时抛异常 |
-| `Copper.getModRoot(Class)` | 模组 Jar 或目录的根 `Fi` |
-| `Copper.getModFile(Class, path)` | 模组内任意文件 |
-| `Copper.getModAssetFolder(Class)` | 模组的 `assets` 目录 |
-| `Copper.getModAsset(Class, path)` | 模组 `assets` 下的文件 |
-| `Copper.createSettings(Class)` | 创建绑定到模组数据目录的 `Settings` 实例 |
-| `Copper.createBundle(Class)` | 创建多语言 bundle（见[数据、设置与本地化](/zh/developers/data/)） |
-| `Copper.translateModMeta(Class, bundle)` | 用 bundle 翻译模组元数据 |
+| `Copper.getMod(Class<? extends CopperMod>)` | 通过主类所属的容器反查模组描述符 |
+| `Copper.getModNonNull(Class<? extends CopperMod>)` | 同上，找不到时抛异常 |
+| `Copper.getModRoot(Class<? extends CopperMod>)` | 模组 Jar 或目录的根 `Fi` |
+| `Copper.getModFile(Class<? extends CopperMod>, path)` | 模组内任意文件 |
+| `Copper.getModAssetFolder(Class<? extends CopperMod>)` | 模组的 `assets` 目录 |
+| `Copper.getModAsset(Class<? extends CopperMod>, path)` | 模组 `assets` 下的文件 |
+| `Copper.createSettings(Class<? extends CopperMod>)` | 创建绑定到模组数据目录的 `Settings` 实例 |
+| `Copper.createBundle(Class<? extends CopperMod>)` | 创建多语言 bundle（见[数据、设置与本地化](/zh/developers/data/)） |
+| `Copper.translateModMeta(Class<? extends CopperMod>, bundle)` | 用 bundle 翻译模组元数据 |
 
 <Aside type="note" title="按类加载器反查模组">
 	`Copper.getMod(Class)` 通过类所在的容器类加载器定位模组，不依赖包名。不过 `main` 必须以 `id` 的点形式开头，这仍是[模组元数据 · main](/zh/developers/mod-meta/#main)的强制校验要求。

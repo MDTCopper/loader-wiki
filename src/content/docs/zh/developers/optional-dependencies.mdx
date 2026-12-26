@@ -131,7 +131,7 @@ public class ModMenuCompat implements ModMenuApi {
 }
 ```
 
-未安装 `alice:modmenu` 时，没有任何代码查询 `"alice:modmenu"`，`ModMenuCompat` 不会被加载；已安装时，由于入口点键以 `"alice:modmenu"` 开头，Copper 会在解析阶段自动为 `bob:coolmod` 建立指向 `alice:modmenu` 导出类的可见性通道，可直接调用对方公开 API 而无需反射。
+未安装 `alice:modmenu` 时，没有任何代码查询 `"alice:modmenu"`，`ModMenuCompat` 不会被加载；已安装时，由于入口点键按冒号切分后的前两段命中 `"alice:modmenu"`（即 `<模组id>` 或 `<模组id>:<子键>` 形式，排除自身与 `copper:core`），Copper 会在解析阶段自动为 `bob:coolmod` 建立指向 `alice:modmenu` 导出类的可见性通道，可直接调用对方公开 API 而无需反射。
 
 <Aside type="caution" title="不要在主类或常驻类中直接引用可选模组类型">
 	不要在主类的字段类型、方法签名或 `import` 中出现 `alice.modmenu.api.*`。即使运行时不会走到对应分支，JVM 在类验证或解析阶段仍可能尝试加载这些类型，导致目标模组缺失时崩溃。

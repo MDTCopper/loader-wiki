@@ -337,6 +337,10 @@ java -jar CopperLoader.jar -G mindustry.jar --mixin-flag DEBUG_EXPORT
 
 `DEBUG_EXPORT` 会将注入后的 `.class` 写入工作目录下的 `.mixin.out/class/<容器id>/`，可用反编译工具检查最终字节码。其他可用标志见 `org.spongepowered.asm.mixin.MixinEnvironment.Option`。
 
+### 无头审计全部 Mixin
+
+传入 `--mixin-audit` 或运行 Smelter 的 `./gradlew auditMixins` 任务，可在不启动游戏窗口的情况下强制加载并校验所有已注册的 Mixin，任意注入失败即非零退出，适合本地自检与 CI 流水线。
+
 ### 在 IDE 中调试
 
 使用 [`com.github.MDTCopper.smelter`](/zh/developers/smelter/) 时，直接以 Debug 模式运行 Gradle 任务 `runClient` 或 `runServer`（见[快速开始 · 调试](/zh/developers/getting-started/#调试)）。手动命令行启动时，可通过 `--mod-debug-jar` 和 `--mod-debug-classpath` 启用热交换（见[加载器命令行 · 调试模组](/zh/developers/cli/#调试模组)）。

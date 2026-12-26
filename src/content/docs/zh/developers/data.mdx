@@ -26,7 +26,7 @@ Copper 模组的配置目录位于 `<数据目录>/copper/datas/<作者-模组�
 
 ## 设置项
 
-使用 `copper.core.Copper.createSettings()` 创建绑定到模组数据目录的独立 `Settings` 实例：
+使用 `copper.core.Copper.createSettings(Class<? extends CopperMod>)` 创建绑定到模组数据目录的独立 `Settings` 实例：
 
 ```java
 import arc.Settings;
@@ -52,7 +52,7 @@ Copper 会接管游戏设置菜单的构建。模组注册的设置分类不会�
 
 ### 创建分类
 
-使用原版 `Vars.ui.settings.addCategory` 注册即可，Copper 会根据创建分类的类加载器自动识别归属（无法识别归属的分类归入「未知模组」）：
+使用原版 `Vars.ui.settings.addCategory` 注册即可，Copper 会优先根据创建分类的类加载器识别归属，未命中时再通过调用栈脚本路径回退识别原版 JS 模组（仍无法识别的归入「未知模组」）：
 
 ```java
 import arc.*;
@@ -97,6 +97,7 @@ public class ExampleMod extends CopperMod {
 | `textPref(name, def)` / `textPref(name, def, changed)` | 单行文本 |
 | `areaTextPref(name, def)` / `areaTextPref(name, def, changed)` | 多行文本 |
 | `pref(Setting)` | 自定义条目，继承 `CopperSettingsTable.Setting` 并实现 `add(table)` |
+| `getSettings()` | 获取该表格绑定的 `Settings` 实例 |
 
 条目标题和说明从传入的 bundle 读取，键名规则与原版相同：
 
@@ -177,7 +178,7 @@ public class ExampleMod extends CopperMod {
 
 ### 翻译模组元数据
 
-`Copper.translateModMeta(clazz, bundle)` 会使用独立 bundle 翻译模组的 `name`、`author`、`description` 和 `subtitle`，并同步到原版模组注册表：
+`Copper.translateModMeta(clazz, bundle)` 会使用独立 bundle 翻译模组的 `name`、`author`、`description` 和 `subtitle`，并同步到原版模组注册表（注意：当前 `loader` 源码中同步到原版 `Vars.mods` 时存在已知缺陷，四个字段均误读了 `mod.name` 键，待后续版本修复）：
 
 ```java
 public class ExampleMod extends CopperMod {

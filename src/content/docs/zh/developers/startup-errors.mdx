@@ -57,7 +57,7 @@ Java 未安装或未加入 `PATH`。安装 JDK 或使用完整路径执行：
 
 ### `failed to read mod: <文件>`
 
-Jar 缺少 `copper.mod.json` / `copper.mod.hjson`，或格式版本不受支持。确认该文件为 Copper 模组，或联系作者更新。
+读取单个模组 Jar 时的外层统一报错前缀，常见原因包括缺少 `copper.mod.json` / `copper.mod.hjson`、格式版本不受支持、元数据解析失败（`failed to load mod meta:`）或重复模组（`found duplicated mod:`）。排查时需查看紧随其后的异常堆栈。
 
 ### `failed to load mod meta: <文件>`
 
@@ -75,9 +75,9 @@ Copper 只为带 Java 主类的模组创建容器。如果原版 Mindustry 模�
 
 错误信息中的 `A : B` 表示模组 A 与目标 B（或版本）之间的关系。
 
-### `failed to find dependency for A : B`
+### `missing dependency B for mod A`
 
-模组 A 依赖的模组 B 未安装。安装 B（位于 `copper/mods/` 或 `mods/` 均可）。
+模组 A 依赖的模组 B 未安装（拓扑排序阶段会先抛出该报错；部分后续解析路径也可能输出 `failed to find dependency for A : B`）。安装 B（位于 `copper/mods/` 或 `mods/` 均可）。
 
 ### `dependency is not supported by A : B x.y.z`
 
@@ -89,7 +89,7 @@ Copper 只为带 Java 主类的模组创建容器。如果原版 Mindustry 模�
 
 ### `game version is rejected by A : <版本号>`
 
-当前游戏版本不满足模组 A 的要求。如果 A 是 `copper:core`，说明游戏版本低于加载器下限（正式版 146+、BE 24369+，见[加载器支持的游戏版本](/zh/developers/versions/#加载器支持的游戏版本)）。更换匹配的游戏 Jar，版本规则见[游戏版本与游戏版本过滤器](/zh/developers/versions/#游戏版本与游戏版本过滤器)。
+当前游戏版本不满足模组 A 的要求。如果 A 是 `copper:core`，说明游戏版本低于核心模组的运行时下限校验（`>=146 || >=24369`，不同于 `support.json` 中供启动器参考的已测试上限 `160.9` / `27928`，见[加载器支持的游戏版本](/zh/developers/versions/#加载器支持的游戏版本)）。更换匹配的游戏 Jar，版本规则见[游戏版本与游戏版本过滤器](/zh/developers/versions/#游戏版本与游戏版本过滤器)。
 
 ### `loader version is rejected by A : <版本号>`
 
@@ -97,7 +97,7 @@ Copper 只为带 Java 主类的模组创建容器。如果原版 Mindustry 模�
 
 ### `one or more rings were found in mod dependency path`
 
-模组间存在循环依赖，移除相关模组之一并联系作者修复。
+模组间存在循环依赖，完整报错末尾会附带 `, related mods: <mod1> <mod2> ...`。移除相关模组之一并联系作者修复。
 
 ## 元数据、扩展包与语言适配器错误
 
@@ -125,7 +125,7 @@ Copper 只为带 Java 主类的模组创建容器。如果原版 Mindustry 模�
 
 ### `one or more rings were found in mod mixin path`
 
-模组间的 Mixin 目标关系形成循环（如 A 注入 B 且 B 注入 A），移除其中之一或调整注入方向。
+模组间的 Mixin 目标关系形成循环（如 A 注入 B 且 B 注入 A），完整报错末尾会附带 `, related mods: <mod1> <mod2> ...`。移除其中之一或调整注入方向。
 
 ### 插件或 Token Provider 报 `ClassNotFoundException` / `NoClassDefFoundError`
 

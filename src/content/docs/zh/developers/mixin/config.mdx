@@ -121,7 +121,7 @@ Copper 使用统一的 `{ "version": 1, "config": { ... } }` 格式配置 Mixin�
 
 加载器读取目标容器的版本号后，先选出当前运行端生效的端键，再逐条匹配版本过滤器键（目标为游戏本体时使用[游戏版本过滤器](/zh/developers/versions/#游戏版本与游戏版本过滤器)，目标为其他模组时使用 [SemVer 过滤器](/zh/developers/versions/#semver-过滤器表达式语法)），最后将所有命中的条目去重合并。键 `"*"` 始终匹配。
 
-使用 [`com.github.MDTCopper.smelter`](/zh/developers/smelter/) 时，插件会自动扫描模组 `@Mixin` 源码的 `implements` 接口以及 `modCompileOnly` 依赖 JAR 中的 Mixin 字节码，在编译期完成接口织入。
+使用 [`com.github.MDTCopper.smelter`](/zh/developers/smelter/) 时，插件会自动扫描模组 `@Mixin` 源码的 `implements` 接口以及 `modCompileOnly` 依赖 JAR 中的 Mixin 字节码，在编译期完成接口织入。注意：`smelter` 当前源码扫描仅解析扁平数组或单层对象中的数组值（嵌套的端+版本对象或单字符串条目会被跳过；`modCompileOnly` 依赖 JAR 通过 ASM 字节码扫描，不受此限制）。
 
 ### `access`
 
@@ -160,8 +160,8 @@ Copper 使用统一的 `{ "version": 1, "config": { ... } }` 格式配置 Mixin�
   - `configPriority`：整数，默认 `1000`，配置级优先级。
   - `mixinPriority`：整数，默认 `1000`，Mixin 级默认优先级。
   - `plugin`：`IMixinConfigPlugin` 实现类全限定名（可选）。
-  - `injectors`：注入器选项对象（可选）。
-  - `overwrites`：覆写选项对象（可选）。
+  - `injectors`：注入器选项对象（可选），支持 `defaultRequire`（默认 `0`）、`defaultGroup`（默认 `"default"`）、`namespace`、`injectionPoints`、`dynamicSelectors`、`maxShiftBy`。
+  - `overwrites`：覆写选项对象（可选），支持 `conformVisibility`（默认 `false`）、`requireAnnotations`（默认 `false`）。
   - `tokenProviders`：`string[]`（可选），声明 `IEnvironmentTokenProvider` 实现类全限定名，自动注册到当前模组 ID 命名空间下供 `constraints` 使用。
 - `options.access`：预留对象，供后续 `access` 选项使用。
 
@@ -187,7 +187,7 @@ Copper 使用统一的 `{ "version": 1, "config": { ... } }` 格式配置 Mixin�
 
 检查 `package` 与类名拼接出的全限定名是否正确，核对当前运行端（`common`/`client`/`server`）和版本过滤器是否匹配（可用 `-d` 或 `--verbose` 查看日志，见[入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)），并确认 `copper.mod.json` 中的目标 id 正确。
 
-### `failed to find mixin config in copper assets of mod A`
+### `failed to find mixin config in copper assets of mod A : <路径>`
 
 Jar 内缺少 `assets/copper/<配置路径>` 文件，检查资源目录配置是否将 `res/` 正确打包进 Jar（见[快速开始](/zh/developers/getting-started/)）。
 

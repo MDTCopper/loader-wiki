@@ -92,7 +92,7 @@ public class KotlinAdapter implements LanguageAdapter {
 注册规则：
 
 - 所有 `languageAdapters` 在模组容器初始化完成（`Mods.init()` 末尾）时实例化并注册，早于各模组的 `bootstrap()`、`load()` 及任何 `entrypoints` 解析。
-- `"default"`（`LanguageAdapter.DEFAULT`）为内置 Java 适配器的保留名称，不允许覆盖。运行时可通过 `Loader.mods.adapters.get(name)` 和 `Loader.mods.adapters.all()` 查询已注册的适配器。
+- `"default"`（`LanguageAdapter.DEFAULT`）为内置 Java 适配器的保留名称，不允许覆盖。运行时可通过 `Loader.mods.adapters.get(name)`（传入 `null` 或空串时返回默认适配器）和 `Loader.mods.adapters.all()` 查询已注册的适配器。
 - 多个模组注册同名适配器时会直接报错退出。
 
 ## 在下游模组中使用

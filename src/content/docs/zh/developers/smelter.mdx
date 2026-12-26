@@ -63,9 +63,10 @@ smelter {
 - 添加 `compileOnly` 依赖：
   - `com.github.MDTCopper.loader:core:<loaderVersion>`
   - `com.github.MDTCopper.loader:mod:<loaderVersion>`
+- 在 `smelterGame` 配置中添加以下依赖（自动被 `compileOnly` 继承）：
   - `com.github.Anuken.Mindustry:core:<gameVersion>`（设置了 `gameVersion` 时）
   - `com.github.Anuken.Arc:arc-core:<gameVersion>`（设置了 `gameVersion` 且 `includeArc = true` 时）
-- 添加 `annotationProcessor` 依赖：`com.github.MDTCopper:Mixin:<mixinVersion>:processor`。
+- 添加 `annotationProcessor` 依赖：`com.github.MDTCopper:Mixin:<mixinVersion>:processor`（未设置 `loaderVersion` 但显式指定 `mixinVersion` 时同样会添加）。
 - 在内部配置 `smelterLoader`（`transitive = false`，按需解析）中登记 `com.github.MDTCopper.loader:standalone:<loaderVersion>`，仅用于 `runClient` / `runServer` 启动，不会进入 `compileClasspath` 或产物 Jar，单独执行 `build` 时也不会触发下载。
 - 配置 `jar` 任务：将 `smelterInclude` 中的依赖解压打入产物 Jar（自动排除 `META-INF/*.SF`、`META-INF/*.DSA`、`META-INF/*.RSA` 和 `module-info.class`），并将项目根目录的 `copper.mod.json`、`copper.mod.hjson` 与 `icon.png` 打包进去（重复策略为 `DuplicatesStrategy.EXCLUDE`）。
 
@@ -90,9 +91,10 @@ smelter {
 
 | 配置 | 作用 |
 | ---- | ---- |
-| `modCompileOnly` | 声明仅编译期可见的 Copper 模组或原版 Mindustry 模组 JAR（自动被 `compileOnly` 继承），同时参与编译期 `access` 拓宽和 `@Mixin` 接口注入扫描。原版模组不含 `@Mixin` 时会直接跳过。 |
+| `modCompileOnly` | 声明仅编译期可见的 Copper 模组或原版 Mindustry 模组 JAR。不会直接被 `compileOnly` 继承，而是经 `transformTweakedClasspath` 处理（Copper 模组按 `exports`/`imports` 裁剪，并参与编译期 `access` 拓宽与 `@Mixin` 接口注入扫描）后统一输出到 `build/smelter/tweaked/` 再加入 `compileOnly`。 |
+| `smelterGame` | 承载自动添加的 Mindustry / Arc 游戏核心依赖（自动被 `compileOnly` 继承），作为 `transformTweakedClasspath` 的游戏侧输入。 |
 | `smelterInclude` | 声明需要合并打进最终模组 Jar 的运行时依赖库，自动排除签名文件与 `module-info.class`。 |
-| `smelterLoader` | 内部隔离配置，仅用于拉取 `runClient` / `runServer` 所需的 `standalone` 加载器 Jar。 |
+| `smelterLoader` | 内部隔离配置，仅用于拉取 `runClient` / `runServer` / `auditMixins` 所需的 `standalone` 加载器 Jar。 |
 
 ```groovy
 dependencies {
@@ -113,7 +115,7 @@ dependencies {
 1. 从 `copper.mod.json` / `copper.mod.hjson` 的 `meta.mixins` 读取所有配置文件路径（依次在资源目录的 `assets/copper/`、`assets/`、根目录及项目根目录查找），收集其中的 `access`（`accessible`、`extendable`、`mutable`）规则。
 2. 通过 `MixinInterfaceScanner` 扫描配置文件列出的 `@Mixin` Java 源文件（支持 `@Mixin(Foo.class)` 和 `@Mixin(targets = "...")`），提取类声明上的 `implements` 接口。
 3. 使用 ASM 扫描 `modCompileOnly` 中每个 JAR 的 `@Mixin` 类及其实现的接口，使依赖模组注入的接口在编译期同样可见。
-4. 仅对实际包含目标类的 JAR（`compileClasspath` 中匹配 `Mindustry`、`core-`、`arc-core` 的 JAR，以及 `modCompileOnly` JAR）调用 `ClassTweaker.applyToJar(...)` 写出到 `build/smelter/tweaked/`。
+4. 对 `smelterGame` 中实际包含目标类的游戏/Arc JAR 调用 `ClassTweaker.applyToJar(...)` 写出到 `build/smelter/tweaked/`；`modCompileOnly` 中的每个 JAR 都会统一输出为 `build/smelter/tweaked/mod-<原文件名>`（Copper 模组按可见性裁剪并应用变换，无变换的原版模组直接透传复制）。
 
 因此，在 `@Mixin` 类上直接声明 `implements MyInterface` 后，目标类在编译期和 IDE 中即可直接当作 `MyInterface` 使用。
 
@@ -129,7 +131,7 @@ dependencies {
 
 | 任务 | 分组 | 依赖 | 说明 |
 | ---- | ---- | ---- | ---- |
-| `transformTweakedClasspath` | `smelter` | — | 收集 `access` 规则与 `@Mixin` 接口注入，将变换后的依赖 Jar 输出到 `build/smelter/tweaked/`（`@CacheableTask`）。`compileJava` 自动依赖此任务。 |
+| `transformTweakedClasspath` | `smelter` | — | 收集 `access` 规则与 `@Mixin` 接口注入，并执行 `modCompileOnly` 的编译期可见性过滤，将处理后的依赖 Jar 输出到 `build/smelter/tweaked/`（`@CacheableTask`）。`compileJava` 自动依赖此任务。 |
 | `validateCopperMod` | `verification` | — | 校验 `copper.mod.json` / `copper.mod.hjson`（顶层 `version: 1`、`meta` 必填字段、字符串或对象形式的 `main` 与 `::` 成员引用、`custom` 命名空间、`languageAdapters`、`entrypoints`）以及 `meta.mixins` 引用的所有配置文件。`check` 自动依赖此任务。 |
 | `prepareSmelterRun` | `smelter` | `jar` | 将构建出的模组 Jar 复制到 `<runDir>/copper/mods/mod-to-debug.jar`。 |
 | `runClient` | `smelter` | `prepareSmelterRun`, `classes` | 启动 Mindustry 客户端并挂载当前模组调试。 |
@@ -140,7 +142,7 @@ dependencies {
 
 `runClient` 和 `runServer` 会以缓存的 standalone 加载器 Jar 为 classpath、以 `runDir` 为工作目录启动游戏：
 
-- JVM 参数：固定传入 `--enable-native-access=ALL-UNNAMED`；`autoHotSwap = true` 且检测到 JBR 时追加 `-XX:+AllowEnhancedClassRedefinition`；随后追加 `smelter.jvmArgs`。
+- JVM 参数：固定传入 `--enable-native-access=ALL-UNNAMED`；在非 `auditMixins` 模式（即 `runClient` / `runServer`）下，若 `autoHotSwap = true` 且检测到 JBR，会追加 `-XX:+AllowEnhancedClassRedefinition`；随后追加 `smelter.jvmArgs`。
 - 程序参数：`-G <缓存的游戏Jar> -D <runDir> --mod-debug-jar <runDir>/copper/mods/mod-to-debug.jar --mod-debug-classpath <mainClassesDir>`；若设置了 `gameArgs`，会在 `--` 之后原样追加。
 
 热交换代理由 standalone 加载器自行准备，无需手动传 `-javaagent`。完整参数含义见[加载器命令行](/zh/developers/cli/)。

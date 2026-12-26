@@ -49,6 +49,10 @@ import { Aside } from '@astrojs/starlight/components';
 boolean fogEnabled = Vars.renderer.fog;
 ```
 
+<Aside type="note" title="Smelter 编译期接口扫描范围">
+	`smelter` 当前自动扫描 `@Mixin` 源码 `implements` 接口时，仅遍历 `mixins` 的扁平数组或单层对象中的数组值；如使用上述 `"common": { "*": [...] }` 嵌套写法或单字符串条目，编译期源码扫描会跳过对应类（`access` 拓宽与运行时 Mixin 注入不受影响）。
+</Aside>
+
 ### 使用 MixinExtras
 
 Copper 内置 MixinExtras `0.5.4`，多模组共存时优先使用以下写法替代 `@Redirect` 和 `LocalCapture`：
@@ -113,7 +117,7 @@ public enum MyEnumExtension {
 package example.examplemod.ext;
 
 import org.spongepowered.asm.mixin.MixinEnvironment;
-import org.spongepowered.asm.service.IEnvironmentTokenProvider;
+import org.spongepowered.asm.mixin.extensibility.IEnvironmentTokenProvider;
 
 public class MyTokenProvider implements IEnvironmentTokenProvider {
     public static final int API_VERSION = 2;

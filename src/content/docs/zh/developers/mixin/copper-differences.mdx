@@ -5,7 +5,7 @@ description: Copper 使用的修改版 Mixin（MDTCopper/Mixin）与 Minecraft �
 
 import { Aside } from '@astrojs/starlight/components';
 
-Copper 使用基于 SpongePowered Mixin 0.8.7 修改的 [MDTCopper/Mixin](https://github.com/MDTCopper/Mixin)（版本 `0.2.x`）。它移除了与 Minecraft 混淆及启动器绑定的部分，改为按容器作用域隔离的全局单引擎架构，调整了若干默认值，并将 Java 支持扩展到 17–27。
+Copper 使用基于 SpongePowered Mixin 0.8.7 修改的 [MDTCopper/Mixin](https://github.com/MDTCopper/Mixin)（当前基线 `0.2.6+`，`loader` 锁定提交 `1898b215c4`，`smelter` 解析不到传递版本时回退 `0.2.5`）。它移除了与 Minecraft 混淆及启动器绑定的部分，改为按容器作用域隔离的全局单引擎架构，调整了若干默认值，并将 Java 支持扩展到 17–27。
 
 如果你有 Minecraft（Fabric / Forge）的 Mixin 开发经验，大部分注解用法可以直接复用，但需要注意以下差异。
 
@@ -50,7 +50,7 @@ public abstract class MyPatch { ... }
 - 上限取决于内置 ASM 能解析的类文件版本。Mixin 解析 `java.lang.Object` 等标准库类时会读取运行期 JRE 的 modules，类文件版本随本机 JDK 变化。当前内置 ASM `9.10.1` 最高支持主版本 71（Java 27），在 JDK 28 上运行会直接抛出 `Unsupported class file major version 72`。
 - 遗留的 `compatibilityLevel` 字段已从配置中移除，无需手动声明。
 
-加载器在 `gradle.properties` 中同步维护 `javaVersionRange`（17–27）与 `asmVersion`，构建时写入 Jar 内的 `version.properties`，供启动器和工具校验运行环境（见[加载器命令行 · 准备](/zh/developers/cli/#准备)与[启动报错 · Java 版本问题](/zh/developers/startup-errors/#java-版本问题)）。
+加载器在 `gradle.properties` 中维护 `javaVersionRange`（17–27）与 `asmVersion`（`9.10.1`），构建时将 `version` 与 `javaVersionRange` 写入 Jar 内的 `version.properties`，供启动器和工具校验运行环境（见[加载器命令行 · 准备](/zh/developers/cli/#准备)与[启动报错 · Java 版本问题](/zh/developers/startup-errors/#java-版本问题)）。
 
 ## 目标选择器默认值
 
@@ -90,19 +90,19 @@ Copper 基于 SpongePowered Mixin 的 `constraints` 与 `IEnvironmentTokenProvid
 Copper 通过 `META-INF/services` 注册自有服务 `copper.loader.mixin.MixinEngineService`：
 
 - 字节码按容器从加载器容器系统读取，不直接扫描磁盘 classpath。
-- 配置通过内存 URI `copper://<目标容器id>/<来源容器id>.json` 提供，不扫描 Jar 根目录的 `mixins.json`（一切以 `copper.mod.json` 和 `assets/copper/` 下的 V1 配置为准，见[配置 JSON 详解](/zh/developers/mixin/config/)）。
+- 配置通过 `MixinConfigEntry` 直接传递内存 JSON 注册（自动命名格式为 `<目标容器id>/<来源容器id>`），不扫描 Jar 根目录的 `mixins.json`（一切以 `copper.mod.json` 和 `assets/copper/` 下的 V1 配置为准，见[配置 JSON 详解](/zh/developers/mixin/config/)）。
 - 全局仅运行一个 `MixinEngine`，每个目标容器（`mindustry` 或已安装模组）拥有独立的 `MixinScope`，隔离各自的 `ClassInfo` 缓存、配置集合与变换流程。同一目标容器内的注入顺序由 `options.mixin.configPriority` / `mixinPriority` 与登记顺序决定。
 - `IMixinConfigPlugin`、`IEnvironmentTokenProvider` 等变换期扩展类须声明在 `copper.mod.json` 的 `extensions` 中，由独立的 `ExtensionClassLoader`（`<id>:ext`）在 Mixin 管线之外加载（见[扩展包](/zh/developers/extensions/)）。
 
 ## 构建插件：Smelter 与 Fabric Loom
 
-[`com.github.MDTCopper.smelter`](/zh/developers/smelter/) 承担类似于 Fabric Loom 的职责，但由于 Mindustry 没有混淆映射，配置更轻量：自动引入适配 `remap = false` 且内置 MixinExtras `0.5.4` 的 `:processor`、在编译期应用 `access` 拓宽、自动扫描源码与依赖 JAR 中的 `@Mixin` 接口注入，并提供带全局缓存与 JBR 热交换检测的 `runClient` / `runServer` 任务。
+[`com.github.MDTCopper.smelter`](/zh/developers/smelter/) 承担类似于 Fabric Loom 的职责，但由于 Mindustry 没有混淆映射，配置更轻量：自动引入适配 `remap = false` 且内置 MixinExtras `0.5.4` 的 `:processor`、在编译期应用 `access` 拓宽与容器可见性裁剪、自动扫描源码与依赖 JAR 中的 `@Mixin` 接口注入，并提供带全局缓存与 JBR 热交换检测的 `runClient` / `runServer` 以及用于无头校验全部 Mixin 的 `auditMixins` 任务（配合加载器 `--mixin-audit` 与作用域隔离的 `MixinProcessor.audit`，导出时由 `ExtensionLVTCleaner` 清理无效局部表条目）。
 
 ## 差异速查
 
 | 项目 | Minecraft（Sponge / Fabric + Loom） | Copper（`MDTCopper/Mixin` + `smelter`） |
 | ---- | ------------------------------------ | ---------------------------------------- |
-| 配置文件位置 | `mixins.json`（classpath 扫描） | `assets/copper/<任意名>.json`（由 `copper.mod.json` 引用，内存 `copper://` 提供） |
+| 配置文件位置 | `mixins.json`（classpath 扫描） | `assets/copper/<任意名>.json`（由 `copper.mod.json` 引用，通过 `MixinConfigEntry` 内存 JSON 注册） |
 | 配置格式 | 纯 Mixin JSON | 统一 V1 封装 `{ "version": 1, "config": { ... } }` |
 | 遗留字段 | `refmap`、`minVersion`、`compatibilityLevel`、`target`、`parent` 等 | 已移除，使用 `options.mixin` / `options.access` |
 | 混淆映射 | 需要 `refmap`，注解默认 `remap = true` | 无混淆、无 `refmap`，注解默认 `remap = false` |

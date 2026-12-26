@@ -48,7 +48,7 @@ plugins {
 
 smelter {
     gameVersion = 'v160.9'
-    loaderVersion = '0.2.0'
+    loaderVersion = '7a6a312' // 当前仅提供快照，填写目标 commit hash
 }
 ```
 
@@ -62,7 +62,7 @@ plugins {
 
 smelter {
     gameVersion.set("v160.9")
-    loaderVersion.set("0.2.0")
+    loaderVersion.set("7a6a312") // 当前仅提供快照，填写目标 commit hash
 }
 ```
 
@@ -83,7 +83,7 @@ smelter {
 | 属性 | 类型 | 默认值 | 说明 |
 | ---- | ---- | ------ | ---- |
 | `gameVersion` | `Property<String>` | 无（必填） | 目标 Mindustry 版本标签（如 `'v160.9'`）。未设置时不会添加 Mindustry / Arc 依赖，且 `runClient` / `runServer` 会报错。 |
-| `loaderVersion` | `Property<String>` | `'0.2.0'` | Copper Loader 版本号（不要使用 `snapshot` 或 `-SNAPSHOT`）。 |
+| `loaderVersion` | `Property<String>` | 无（需显式指定） | Copper Loader 版本。当前尚未发布正式版，请填写 JitPack 可解析的 commit hash（如 `'7a6a312'`），不要使用移动标签 `snapshot`。 |
 | `mixinVersion` | `Property<String>` | 自动解析（回退 `'0.2.5'`） | 显式覆盖 `com.github.MDTCopper:Mixin` 版本。未设置时会从 `loader:core` 的传递依赖自动解析绑定的 Mixin 版本，解析失败时回退到 `'0.2.5'`。 |
 | `includeArc` | `Property<Boolean>` | `true` | 是否自动将 `com.github.Anuken.Arc:arc-core:<gameVersion>` 加入 `compileOnly`。 |
 | `runDir` | `DirectoryProperty` | 项目根目录下的 `.mindustry` | `runClient` / `runServer` 传递给加载器 `-D` 的运行数据目录，同时作为工作目录。 |

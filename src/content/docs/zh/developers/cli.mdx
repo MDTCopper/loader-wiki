@@ -10,7 +10,7 @@ import { Aside } from '@astrojs/starlight/components';
 ## 准备
 
 1. **游戏 Jar**：官方桌面版 Jar，可从 [Mindustry Release](https://github.com/Anuken/Mindustry/releases) 或 [MindustryBuilds](https://github.com/Anuken/MindustryBuilds/releases)（BE）下载。
-2. **加载器 Jar**：从 [MDTCopper/loader Release](https://github.com/MDTCopper/loader/releases) 下载发行版 `standalone-<版本>.jar`（如 `standalone-0.2.0.jar`）或快照版 `standalone-snapshot.jar`。下文示例统一简写为 `CopperLoader.jar`。
+2. **加载器 Jar**：从 [MDTCopper/loader Release](https://github.com/MDTCopper/loader/releases) 下载快照版 `standalone-snapshot.jar`（当前尚未发布正式发行版）。下文示例统一简写为 `CopperLoader.jar`。
 3. **Java 17–27**：加载器要求 Java 17 及以上，上限为 Java 27（受内置 ASM 类文件版本限制；低于 17 会抛出 `UnsupportedClassVersionError`，高于 27 会在 Mixin 解析标准库时报错，详见[启动报错 · Java 版本问题](/zh/developers/startup-errors/#java-版本问题)）。Mindustry v9 起要求 Java 25，运行 v9 时请使用 JDK 25–27。
 
 ## 启动
@@ -24,7 +24,7 @@ java -jar CopperLoader.jar -G mindustry.jar
 启动成功时控制台会输出加载器版本与游戏信息：
 
 ```
-CopperLoader v0.2.0
+CopperLoader snapshot+a1b2c3d
 Game info: Desktop v8 159.7
 Found N mods.
 Launching game.
@@ -38,7 +38,7 @@ Launching game.
 
 | 构建类型 | 输出示例 |
 | ---- | ---- |
-| 发行版（`-Prelease` 构建） | `CopperLoader v0.2.0` |
+| 发行版（`-Prelease` 构建，尚未发布） | `CopperLoader v<版本>` |
 | 快照（对应 commit 已推送到远程） | `CopperLoader snapshot+a1b2c3d` |
 | 快照（工作区有未提交改动或仅在本地） | `CopperLoader snapshot+custom` |
 

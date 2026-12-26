@@ -34,7 +34,7 @@ rootProject.name = 'my-mod'
 ```groovy
 // build.gradle (Groovy DSL)
 plugins {
-    id 'com.github.MDTCopper.smelter' version '11980a8'
+    id 'com.github.MDTCopper.smelter' version '9f528b8'
 }
 
 smelter {
@@ -48,7 +48,7 @@ Kotlin DSL 写法：
 ```kotlin
 // build.gradle.kts (Kotlin DSL)
 plugins {
-    id("com.github.MDTCopper.smelter") version "11980a8"
+    id("com.github.MDTCopper.smelter") version "9f528b8"
 }
 
 smelter {
@@ -92,6 +92,7 @@ smelter {
 | 配置 | 作用 |
 | ---- | ---- |
 | `modCompileOnly` | 声明仅编译期可见的 Copper 模组或原版 Mindustry 模组 JAR。不会直接被 `compileOnly` 继承，而是经 `transformTweakedClasspath` 处理（Copper 模组按 `exports`/`imports` 裁剪，并参与编译期 `access` 拓宽与 `@Mixin` 接口注入扫描）后统一输出到 `build/smelter/tweaked/` 再加入 `compileOnly`。 |
+| `modRuntimeOnly` | 声明仅调试运行期挂载的其他模组 JAR，执行 `prepareSmelterRun` 时自动同步到 `<runDir>/copper/mods/smelter-dep-<原文件名>`。 |
 | `smelterGame` | 承载自动添加的 Mindustry / Arc 游戏核心依赖（自动被 `compileOnly` 继承），作为 `transformTweakedClasspath` 的游戏侧输入。 |
 | `smelterInclude` | 声明需要合并打进最终模组 Jar 的运行时依赖库，自动排除签名文件与 `module-info.class`。 |
 | `smelterLoader` | 内部隔离配置，仅用于拉取 `runClient` / `runServer` / `auditMixins` 所需的 `standalone` 加载器 Jar。 |
@@ -132,8 +133,8 @@ dependencies {
 | 任务 | 分组 | 依赖 | 说明 |
 | ---- | ---- | ---- | ---- |
 | `transformTweakedClasspath` | `smelter` | — | 收集 `access` 规则与 `@Mixin` 接口注入，并执行 `modCompileOnly` 的编译期可见性过滤，将处理后的依赖 Jar 输出到 `build/smelter/tweaked/`（`@CacheableTask`）。`compileJava` 自动依赖此任务。 |
-| `validateCopperMod` | `verification` | — | 校验 `copper.mod.json` / `copper.mod.hjson`（顶层 `version: 1`、`meta` 必填字段、字符串或对象形式的 `main` 与 `::` 成员引用、`custom` 命名空间、`languageAdapters`、`entrypoints`）以及 `meta.mixins` 引用的所有配置文件。`check` 自动依赖此任务。 |
-| `prepareSmelterRun` | `smelter` | `jar` | 将构建出的模组 Jar 复制到 `<runDir>/copper/mods/mod-to-debug.jar`。 |
+| `validateCopperMod` | `verification` | — | 校验 `copper.mod.json` / `copper.mod.hjson`（顶层 `version: 1`、`meta.id` 格式、`meta` 必填字段、`main` 前缀与 `::` 成员引用、`custom` 命名空间、`languageAdapters`、`entrypoints`、`extensions` 包名、`exports`/`imports` 规则）以及 `meta.mixins` 引用的所有配置文件。`check` 自动依赖此任务。 |
+| `prepareSmelterRun` | `smelter` | `jar` | 将构建出的模组 Jar 复制到 `<runDir>/copper/mods/mod-to-debug.jar`，并同步 `modRuntimeOnly` 依赖模组到同一目录。 |
 | `runClient` | `smelter` | `prepareSmelterRun`, `classes` | 启动 Mindustry 客户端并挂载当前模组调试。 |
 | `runServer` | `smelter` | `prepareSmelterRun`, `classes` | 启动无头 Mindustry 服务端并绑定标准输入（`System.in`）调试。 |
 | `auditMixins` | `smelter` | `prepareSmelterRun`, `classes` | 以 `--mixin-audit` 无窗口审计所有已注册的 Mixin，任意 Mixin 失败时构建失败，适合接入 CI。 |

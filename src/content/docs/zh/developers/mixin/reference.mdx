@@ -2384,29 +2384,36 @@ private void onNewLoader(CallbackInfo ci) { }
 
 除了内置的 `MixinTokenProvider`，模组可以声明式地注册自定义 Token Provider。Copper Loader 会自动将其挂载到**当前模组 ID 对应的命名空间**下，避免不同模组之间的同名 Token 冲突。
 
-1. **实现 `IEnvironmentTokenProvider`**：直接匹配无前缀的大写 Token 名称（如 `"API_VERSION"`），**无需**在 Java 代码中硬编码任何模组前缀。
+1. **在 `extensions` 包内实现 `IEnvironmentTokenProvider`**：直接匹配无前缀的大写 Token 名称（如 `"API_VERSION"`），**无需**在 Java 代码中硬编码任何模组前缀。由于 Token Provider 运行在独立的 `ExtensionClassLoader` 中，**请勿引用游戏类或普通非扩展类**（详见[扩展包](/zh/developers/extensions/)）：
 
 ```java
+package com.example.ext;
+
+import org.spongepowered.asm.mixin.MixinEnvironment;
+import org.spongepowered.asm.service.IEnvironmentTokenProvider;
+
 public class MyTokenProvider implements IEnvironmentTokenProvider {
+    public static final int API_VERSION = 2;
+
     @Override
     public int getPriority() { return DEFAULT_PRIORITY; }
 
     @Override
     public Integer getToken(String token, MixinEnvironment env) {
         if ("API_VERSION".equals(token)) {
-            return MyMod.API_VERSION;  // 返回当前模组的 API 版本号
+            return API_VERSION;  // 或通过 Loader.mods / mod.custom 读取状态
         }
         return null;  // 不认识则返回 null
     }
 }
 ```
 
-2. **在 Mixin 配置 JSON 中声明**：通过 `options.mixin.tokenProviders` 指定实现类的全限定名列表（详见[Mixin 配置 JSON 详解](/zh/developers/mixin/config/#options)）。
+2. **在 `copper.mod.json` 中声明 `extensions`，并在 Mixin 配置 JSON 中注册**：务必先将实现类所在包加入 `copper.mod.json` 的 `extensions`（如 `"extensions": ["com.example.ext"]`），再在 Mixin 配置的 `options.mixin.tokenProviders` 中列出全限定名（详见[Mixin 配置 JSON 详解](/zh/developers/mixin/config/#options)）：
 
 ```json
 "options": {
   "mixin": {
-    "tokenProviders": ["com.example.MyTokenProvider"]
+    "tokenProviders": ["com.example.ext.MyTokenProvider"]
   }
 }
 ```

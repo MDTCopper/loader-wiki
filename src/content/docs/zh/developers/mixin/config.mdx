@@ -51,7 +51,7 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
         "required": true,
         "configPriority": 1000,
         "mixinPriority": 1000,
-        "tokenProviders": ["example.examplemod.MyTokenProvider"]
+        "tokenProviders": ["example.examplemod.ext.MyTokenProvider"]
       },
       "access": {}
     }
@@ -185,7 +185,7 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
   - `tokenProviders`：可选，`string[]`。声明由该模组提供的自定义 `IEnvironmentTokenProvider` 实现类全限定名列表，自动注册到当前模组 ID 对应的命名空间下，供 `constraints` 运行时安全校验使用。
 
 <Aside type="caution" title="插件与扩展类必须放在 extensions 包中">
-	`options.mixin.plugin`、`tokenProviders` 以及自定义的 `InjectionPoint`、`ITargetSelectorDynamic`、`IMixinErrorHandler` 均通过容器的 `ExtensionClassLoader` 加载。请务必将它们所在的包声明到 `copper.mod.json` 的 [`extensions`](/zh/developers/mod-meta/#extensions) 数组中，否则引擎将无法找到对应类。
+	`options.mixin.plugin`、`tokenProviders` 以及自定义的 `InjectionPoint`、`ITargetSelectorDynamic`、`IMixinErrorHandler` 均通过容器的 `ExtensionClassLoader` 加载。请务必将它们所在的包声明到 `copper.mod.json` 的 [`extensions`](/zh/developers/mod-meta/#extensions) 数组中，否则引擎将无法找到对应类；完整规则与隔离边界见[扩展包](/zh/developers/extensions/)。
 </Aside>
 - **`options.access`**：预留字段，供未来 `access` 相关选项使用。
 

@@ -52,8 +52,8 @@ sequenceDiagram
     participant 游戏
     participant 主类
 
-    加载器->>模组容器: 读取元数据，解析依赖、冲突与 Mixin 配置
-    模组容器->>模组容器: 初始化容器与 Mixin 引擎
+    加载器->>模组容器: 读取元数据，解析依赖、冲突、扩展包与 Mixin 配置
+    模组容器->>模组容器: 初始化容器、Mixin 引擎与语言适配器
     加载器->>主类: 调用静态 bootstrap()
     加载器->>游戏: 执行游戏入口方法
 ```
@@ -82,13 +82,13 @@ sequenceDiagram
     participant 游戏
     participant 主类
 
-    游戏->>主类: 通过无参构造器实例化主类
+    游戏->>主类: 通过语言适配器（默认无参构造器或 :: 成员引用）实例化主类
     游戏->>主类: 调用 init() 钩子
     游戏->>主类: 调用 loadContent() 等原版钩子
     游戏->>主类: 模组加载完成，调用 registerPackets()
 ```
 
-- 主类通过**无参构造器**实例化；
+- 主类通过 `LanguageAdapter` 实例化：默认的 `DefaultLanguageAdapter` 支持普通类无参构造器、静态字段（`ClassName::INSTANCE`）与静态无参工厂方法（`ClassName::create`）；使用 Kotlin 等其他语言时，也可在 `copper.mod.json` 中通过对象形式 `{ "adapter": "...", "value": "..." }` 指定自定义语言适配器（详见[语言适配器](/zh/developers/language-adapters/)）；
 - 实例化后，Mindustry 按原版时机调用 `init()`、`loadContent()` 等钩子；
 - 所有启用的模组加载完成后，`registerPackets()` 被调用，用于注册网络数据包（见[网络数据包](/zh/developers/networking/)）。
 
@@ -97,7 +97,7 @@ sequenceDiagram
 | 钩子 | 时机 | 是否可选 |
 | ---- | ---- | -------- |
 | 静态 `bootstrap()` | 游戏入口之前，实例化之前 | 可选 |
-| 无参构造器 | 游戏加载模组时 | 必写 |
+| 主类实例化（默认无参构造器 / `::` 成员引用 / 语言适配器） | 游戏加载模组时 | 必需 |
 | `init()` 等原版钩子 | 游戏加载模组时 | 可选 |
 | `registerPackets()` | 模组加载完成后 | 可选 |
 

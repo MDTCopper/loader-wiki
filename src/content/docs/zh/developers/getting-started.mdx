@@ -127,7 +127,7 @@ plugins {
 }
 
 smelter {
-    gameVersion = 'v160.8'
+    gameVersion = 'v160.9'
     loaderVersion = '0.2.0'
 }
 ```
@@ -136,7 +136,7 @@ smelter {
 
 | 属性 | 说明 |
 | ---- | ---- |
-| `gameVersion` | 目标游戏版本（例如 `'v160.8'`），决定编译 API 与调试运行的游戏 Jar |
+| `gameVersion` | 目标游戏版本（例如 `'v160.9'`），决定编译 API 与调试运行的游戏 Jar |
 | `loaderVersion` | Copper 加载器发行 tag（例如 `'0.2.0'`）或 commit hash；不要写 `snapshot` 或 `-SNAPSHOT` |
 | `mixinVersion` | 可选，手动覆盖 `MDTCopper/Mixin` 版本（例如 `'0.2.5'`）；默认情况下 `smelter` 会自动从 `loaderVersion`（`loader:core` 的依赖图）解析绑定的 `Mixin` 版本，且内置 **MixinExtras `0.5.4`**，无需额外依赖 |
 | `includeArc` | 可选，是否自动引入 Arc 依赖 |
@@ -145,6 +145,7 @@ smelter {
 | `gameArgs` | 可选，传递给 Mindustry 进程的额外参数 |
 | `autoHotSwap` | 可选，是否自动检测 JetBrains Runtime 并追加 `-XX:+AllowEnhancedClassRedefinition` |
 | `modMetaFile` | 可选，自定义模组元数据文件路径（默认查找 `copper.mod.json` / `copper.mod.hjson`） |
+| `enforceVisibility` | 可选，默认 `true`；编译期按 `exports` / `imports` 裁剪 `modCompileOnly` 依赖的不可见类 |
 
 ### 依赖配置
 
@@ -167,6 +168,7 @@ Smelter 会自动扫描模组自身的 Mixin 源码（`@Mixin` + `implements`）
 | `runServer` | 使用全局缓存 `$GRADLE_USER_HOME/caches/smelter/` 启动无头服务端调试 |
 | `transformTweakedClasspath` | 应用 `access` 拓宽与自动 Mixin 接口注入并生成转换后的编译类路径 |
 | `validateCopperMod` | 校验模组元数据与 Mixin 配置 |
+| `auditMixins` | 以 `--mixin-audit` 无窗口审计所有已注册 Mixin，适合 CI 使用 |
 
 <Aside type="note" title="全局缓存与版本切换">
 	`runClient` / `runServer` 会把下载的加载器与游戏 Jar 缓存在 `$GRADLE_USER_HOME/caches/smelter/` 下，多个模组项目共享缓存；修改 `loaderVersion` 或 `gameVersion` 后直接重新运行即可，无需手动删除 `loader.jar` / `game.jar`。

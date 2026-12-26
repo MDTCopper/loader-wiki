@@ -328,7 +328,7 @@ if (Loader.mods.entrypoints.has("alice:modmenu")) {
 - 类型：字符串数组，默认 `[]`
 - 声明运行在 **Mixin 变换管线之外**的扩展包列表（例如自定义的 `IMixinConfigPlugin`、`IEnvironmentTokenProvider`、`InjectionPoint`、`ITargetSelectorDynamic`、`IMixinErrorHandler` 等）；
 - 每个元素必须是精确包名（自动去除尾部 `.`，禁止空白字符、`/` 与 `*`）；
-- 属于 `extensions` 包的类由容器专属的 `ExtensionClassLoader` 直接加载原始字节码，不经过 Mixin 变换，且无法访问任何模组的非扩展类（详见[类隔离机制 · 扩展包与 ExtensionClassLoader](/zh/developers/class-visibility/#扩展包与-extensionclassloader)）。
+- 属于 `extensions` 包的类由容器专属的 `ExtensionClassLoader` 直接加载原始字节码，不经过 Mixin 变换，且无法访问任何模组的非扩展类（完整规则与示例见[扩展包](/zh/developers/extensions/)）。
 
 ```json
 "extensions": [

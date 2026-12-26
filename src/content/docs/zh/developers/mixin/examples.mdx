@@ -38,7 +38,7 @@ import { Aside } from '@astrojs/starlight/components';
     "options": {
       "mixin": {
         "required": true,
-        "tokenProviders": ["example.examplemod.MyTokenProvider"]
+        "tokenProviders": ["example.examplemod.ext.MyTokenProvider"]
       },
       "access": {}
     }
@@ -111,17 +111,24 @@ public enum MyEnumExtension {
 
 ### 运行时 `constraints` 与命名空间 `tokenProviders`
 
-通过 `options.mixin.tokenProviders` 注册的 `IEnvironmentTokenProvider` 会自动挂载到当前模组 ID 对应的命名空间下，配合内置 `MixinTokenProvider` 全局 Token 实现运行时安全校验（详见[注解参考 · 运行时约束](/zh/developers/mixin/reference/#运行时约束与-token-provider)）：
+通过 `options.mixin.tokenProviders` 注册的 `IEnvironmentTokenProvider` 会自动挂载到当前模组 ID 对应的命名空间下，配合内置 `MixinTokenProvider` 全局 Token 实现运行时安全校验（详见[注解参考 · 运行时约束](/zh/developers/mixin/reference/#运行时约束与-token-provider)）。注意将实现类放入 `copper.mod.json` 声明的 [`extensions`](/zh/developers/extensions/) 包中，且不要引用非扩展类：
 
 ```java
+package example.examplemod.ext;
+
+import org.spongepowered.asm.mixin.MixinEnvironment;
+import org.spongepowered.asm.service.IEnvironmentTokenProvider;
+
 public class MyTokenProvider implements IEnvironmentTokenProvider {
+    public static final int API_VERSION = 2;
+
     @Override
     public int getPriority() { return DEFAULT_PRIORITY; }
 
     @Override
     public Integer getToken(String token, MixinEnvironment env) {
         if ("API_VERSION".equals(token)) {
-            return MyMod.API_VERSION;
+            return API_VERSION;
         }
         return null;
     }

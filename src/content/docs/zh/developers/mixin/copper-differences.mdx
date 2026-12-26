@@ -105,6 +105,7 @@ SpongePowered Mixin 定义了 `constraints` 表达式与 `IEnvironmentTokenProvi
 - **字节码来源**：不是文件系统，而是加载器的容器系统（按容器解析目标类的字节码）；
 - **配置来源**：Mixin 配置在内存中提供（`copper://<目标容器id>/<来源容器id>.json`），不会去磁盘扫描 `mixins.json`；
 - **全局单引擎 + 容器级 `MixinScope`**：全局仅运行一个 `MixinEngine` 实例，但每个目标容器（`mindustry` 或任意已安装模组）拥有独立的 `MixinScope`，隔离各自的 `ClassInfo` 缓存、配置集合与转换流程；
+- **扩展包隔离（`ExtensionClassLoader`）**：`IMixinConfigPlugin`、`IEnvironmentTokenProvider` 等变换期扩展类须声明在 `copper.mod.json` 的 `extensions` 中，由容器专属的 `ExtensionClassLoader`（`<id>:ext`）在 Mixin 管线之外加载（详见[扩展包](/zh/developers/extensions/)）；
 - 全局属性服务：`MixinEngineGlobalPropertyService`。
 
 **对模组作者的影响：**
@@ -130,6 +131,7 @@ SpongePowered Mixin 定义了 `constraints` 表达式与 `IEnvironmentTokenProvi
 | 遗留字段 | `refmap`、`minVersion`、`compatibilityLevel`、`target`、`parent` 等 | **已移除**，使用 `options.mixin` / `options.access` |
 | 混淆映射 | 需要 `refmap`，注解默认 `remap = true` | 无混淆、无 `refmap`，全部注解默认 `remap = false` |
 | 运行时隔离 | 单一全局 Mixin 环境 | 全局单引擎 + 容器级 `MixinScope`（独立 `ClassInfo` 与转换上下文） |
+| 插件与扩展类加载 | 与游戏/模组共享同一类加载器 | `extensions` + 独立 `ExtensionClassLoader`（脱离 Mixin 管线，详见[扩展包](/zh/developers/extensions/)） |
 | `mixins` 字段 | 类名数组 | 扁平数组、版本过滤对象或按端（`common`/`client`/`server`）划分 |
 | 访问拓宽 | 独立文件与工具（AccessWidener / AT） | 内置 Pre-Mixin `ClassTweaker`（统一配置 `access` 节，无版本过滤，缺失静默跳过） |
 | 接口注入 | 在 `fabric.mod.json` 的 `custom.loom:injected_interfaces` 声明 | `io.github.mdtcopper.smelter` 编译期自动扫描 `@Mixin` + `implements` 并自动织入 |

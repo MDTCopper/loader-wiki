@@ -159,7 +159,52 @@ java -jar CopperLoader.jar -G mindustry.jar
 
 **解决**：移除相关模组之一，并联系模组作者修复。
 
+## 元数据、扩展包与语言适配器错误
+
+### `invalid custom metadata namespace`
+
+**原因**：`copper.mod.json` 中 `custom` 的某个命名空间键不是合法的 Copper 模组 ID（必须是 `作者:模组名` 格式，且不能使用保留前缀 `mindustry:` / `loader:`）。
+
+**解决**：改用合法的 `作者:模组名` 命名空间，详见[模组元数据 · custom](/zh/developers/mod-meta/#custom)。
+
+### `invalid extension package in mod`
+
+**原因**：`copper.mod.json` 中 `extensions` 的某一项为空、包含空白字符，或包含了 `/` 或通配符 `*`。
+
+**解决**：改为精确包名（如 `"example.examplemod.ext"`），子包会自动包含在内，详见[扩展包](/zh/developers/extensions/)。
+
+### 语言适配器报错
+
+常见报错包括：
+
+- `cannot override reserved language adapter 'default'`：试图覆盖内置的 `default` 适配器名称；
+- `duplicate language adapter '...'`：两个已安装模组注册了同名的语言适配器；
+- `unknown language adapter for main class: ...`：模组在 `main` 中引用了未注册的语言适配器（通常是因为缺少对应的语言库前置模组）。
+
+**解决**：安装对应的语言库模组，或核对 `languageAdapters` 与 `main.adapter` 的名称拼写，详见[语言适配器](/zh/developers/language-adapters/)。
+
+### `EntrypointException`
+
+**原因**：调用某个 `entrypoints` 时，对应入口点类找不到、类型不匹配、缺少无参构造器，或初始化方法抛出异常。
+
+**解决**：查看堆栈中的具体原因，核对 `entrypoints` 的类名、`::` 成员引用及自定义 `adapter` 配置，详见[软依赖实践](/zh/developers/optional-dependencies/)。
+
 ## Mixin 相关错误
+
+### `one or more rings were found in mod mixin path`
+
+**原因**：模组之间的 Mixin 目标关系形成了环（例如模组 A 注入 B，B 又注入 A）。
+
+**解决**：移除相关模组之一，或调整 Mixin 注入方向打破循环。
+
+### 插件或 Token Provider 报 `ClassNotFoundException` / `NoClassDefFoundError`
+
+**原因**：
+
+- **`ClassNotFoundException`**：`options.mixin.plugin`、`tokenProviders` 或自定义 `InjectionPoint` 所在的包未声明到 `copper.mod.json` 的 `extensions` 中；
+- **`NoClassDefFoundError`**：扩展类运行在隔离的 `ExtensionClassLoader` 中，但代码里引用了游戏类（`mindustry.*`）、Arc 类或本模组的普通非扩展类。
+
+**解决**：将扩展类放入独立子包并声明到 `extensions`，且仅使用 JDK、`copper.loader.Loader`、Mixin 与 ASM API，详见[扩展包](/zh/developers/extensions/)。
 
 ### failed to find mixin config
 

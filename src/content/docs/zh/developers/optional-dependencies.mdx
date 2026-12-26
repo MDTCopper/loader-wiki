@@ -162,22 +162,23 @@ public class ModMenuCompat implements ModMenuApi {
 
 ### 根据其他模组是否存在来开关游戏本体 Mixin
 
-有时你的 Mixin 目标是 `mindustry`（始终存在），但某条补丁只想在安装了另一个模组时才生效（或者安装了对方时主动退让避冲突）。可以在 `options.mixin.tokenProviders` 中注册一个 `ITokenProvider` 暴露模组存在状态，再在 `@Mixin` 上用 `constraints` 控制是否应用：
+有时你的 Mixin 目标是 `mindustry`（始终存在），但某条补丁只想在安装了另一个模组时才生效（或者安装了对方时主动退让避冲突）。可以在 `extensions` 包内实现一个 `IEnvironmentTokenProvider` 暴露模组存在状态，再在 `@Mixin` 上用 `constraints` 控制是否应用（详见[扩展包](/zh/developers/extensions/)）：
 
 ```java
-package bob.coolmod.mixin;
+package bob.coolmod.ext;
 
 import copper.loader.Loader;
-import org.spongepowered.asm.util.ITokenProvider;
+import org.spongepowered.asm.mixin.MixinEnvironment;
+import org.spongepowered.asm.service.IEnvironmentTokenProvider;
 
-public class CompatTokens implements ITokenProvider {
+public class CompatTokens implements IEnvironmentTokenProvider {
     @Override
-    public Integer getPriority() {
-        return 1000;
+    public int getPriority() {
+        return DEFAULT_PRIORITY;
     }
 
     @Override
-    public Integer getToken(String token) {
+    public Integer getToken(String token, MixinEnvironment env) {
         if ("HAS_OTHER_MOD".equals(token)) {
             return Loader.mods.getModById("other:mod") != null ? 1 : 0;
         }
@@ -186,7 +187,12 @@ public class CompatTokens implements ITokenProvider {
 }
 ```
 
-在 `mixins/mindustry.json` 中注册该 Token Provider：
+先在 `copper.mod.json` 中将该包声明为 `extensions`，再在 `mixins/mindustry.json` 中注册该 Token Provider：
+
+```json
+// copper.mod.json (meta 内)
+"extensions": ["bob.coolmod.ext"]
+```
 
 ```json
 {
@@ -196,7 +202,7 @@ public class CompatTokens implements ITokenProvider {
     "mixins": ["OtherCompatMixin"],
     "options": {
       "mixin": {
-        "tokenProviders": ["bob.coolmod.mixin.CompatTokens"]
+        "tokenProviders": ["bob.coolmod.ext.CompatTokens"]
       }
     }
   }

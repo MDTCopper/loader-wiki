@@ -40,6 +40,7 @@ Copper 的模组模型由四层组成，请按顺序阅读：
 
 - **[版本、依赖与冲突](/zh/developers/versions/)**：Copper 强化了版本控制：SemVer 表达式过滤器、字符串版本回退、显式冲突。**必读**。
 - **[类隔离机制](/zh/developers/class-visibility/)**：Copper 的容器与类加载模型，以及 `exports` / `imports` 规则如何控制类可见性。
+- **[扩展包](/zh/developers/extensions/)**：使用 `extensions` 与 `ExtensionClassLoader` 隔离 Mixin 插件、`IEnvironmentTokenProvider` 等变换期扩展类。
 - **[软依赖实践](/zh/developers/optional-dependencies/)**：如何用 `custom`、`entrypoints`、`conflicts` 与条件 Mixin 实现安全的可选依赖与跨模组集成。
 - **[语言适配器](/zh/developers/language-adapters/)**：通过 `LanguageAdapter` 与语言库前置模组支持 Kotlin 等其他 JVM 语言。
 
@@ -73,8 +74,11 @@ Copper 的模组模型由四层组成，请按顺序阅读：
 | SemVer 版本过滤 | `^1.2.3`、`>=1.0.0 && <2.0.0` 等表达式 | [版本、依赖与冲突](/zh/developers/versions/) |
 | 显式冲突 | 声明与哪些模组冲突 | [版本、依赖与冲突](/zh/developers/versions/#冲突) |
 | 类隔离 | 每个模组一个容器，`exports`/`imports` 控制可见性 | [类隔离机制](/zh/developers/class-visibility/) |
+| 扩展包隔离 | `extensions` + `ExtensionClassLoader`，脱离 Mixin 管线加载插件与 Token Provider | [扩展包](/zh/developers/extensions/) |
+| 软依赖与入口点 | `custom` 命名空间元数据与 `entrypoints` 跨模组扩展点 | [软依赖实践](/zh/developers/optional-dependencies/) |
+| 语言适配器 | 通过 `LanguageAdapter` 支持 Kotlin 等其他 JVM 语言 | [语言适配器](/zh/developers/language-adapters/) |
 | 游戏内模组设置 | 模组设置统一收进「模组设置」页面，可绑定模组自己的设置文件 | [数据、设置与本地化](/zh/developers/data/#游戏内设置页面) |
-| Mixin 热修改 | 对游戏或模组字节码注入 | [Mixin 概述](/zh/developers/mixin/) |
+| Mixin 热修改 | 对游戏或模组字节码注入，内置 MixinExtras、`access` 拓宽与 `--mixin-audit` 审计 | [Mixin 概述](/zh/developers/mixin/) |
 | 扩展网络数据包 | 数据包上限 256 扩展到 65536 | [网络数据包](/zh/developers/networking/) |
 | Android 支持 | 通过 android-bridge 在设备上起一个真 JVM，直接运行桌面版加载器与游戏 | [android-bridge 平台](/zh/developers/android-bridge/) |
 | Smelter 构建插件 | `io.github.mdtcopper.smelter` 自动管理依赖、编译期 `access` 与 Mixin 接口注入、校验与运行调试 | [Smelter 构建插件](/zh/developers/smelter/) |

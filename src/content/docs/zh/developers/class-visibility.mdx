@@ -192,6 +192,12 @@ Mixin 配置插件（`IMixinConfigPlugin`）、自定义 `IEnvironmentTokenProvi
 - **加载顺序**：已加载类 → 父类加载器（`MixinEngine` 所在加载器：JDK、loader、Mixin、ASM）→ 本容器 `extensions` 内的原始字节码（永不经过 Mixin 变换）→ 直接依赖中同样位于 `extensions` 且通过 `exports`/`imports` 放行的类；
 - **严格边界**：`ExtensionClassLoader` **永远看不到**任何容器的非扩展类；反之，模组普通代码（`ContainerClassLoader`）在访问本容器或依赖容器的扩展包类时，会统一委派给对应的 `ExtensionClassLoader`，保证类对象唯一。
 
+完整的声明规则、跨模组共享扩展库写法与实战示例，详见独立的[扩展包](/zh/developers/extensions/)指南。
+
+<Aside type="note" title="Multi-Release JAR 支持">
+	容器底层读取 JAR 资源时原生支持 Multi-Release JAR（`Multi-Release: true`）：会按当前运行的 JVM 主版本自动优先解析 `META-INF/versions/<版本>/` 下的类与资源，再回退到根目录，无需额外配置。
+</Aside>
+
 ## Mixin 目标与可见性
 
 声明 Mixin 目标（`mixins` 字段）时，目标容器的公开类会进入你的查找范围。因此给其他模组写补丁时，即使不声明 `dependencies`，只要声明了 `mixins` 目标，也能看到目标模组的公开类。Mixin 注入本身不受导出规则限制——注入是字节码层面的操作，发生在目标容器内部。

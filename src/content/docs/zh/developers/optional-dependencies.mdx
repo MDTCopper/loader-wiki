@@ -1,26 +1,26 @@
 ---
 title: 软依赖实践
-description: 在 Copper 的容器隔离体系下实现可选依赖与跨模组集成的最佳实践。
+description: 在 Copper 的容器隔离体系下实现可选依赖与跨模组集成的方法。
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-在 Copper 中，`copper.mod.json` 的 `dependencies` 始终表示**强依赖**（目标缺失或版本不匹配时拒绝启动），没有原版 Mindustry 那种宽泛的 `softDependencies` 字段。原因在于 Copper 实行严格的[容器类隔离](/zh/developers/class-visibility/)：仅仅调整加载顺序无法解决类可见性与缺类崩溃问题。
+`copper.mod.json` 中的 `dependencies` 始终表示强依赖（缺失或版本不匹配即拒绝启动），Copper 不提供原版那种宽泛的 `softDependencies`。由于存在[容器类隔离](/zh/developers/class-visibility/)，单靠调整加载顺序无法解决类可见性和缺类崩溃问题。
 
-实际开发中，所谓的“软依赖”通常对应四类具体需求，Copper 分别提供了更安全、解耦的机制来承接：
+按具体场景选择对应机制：
 
-| 场景 | 推荐机制 | 是否需要编译期引入对方 Jar |
-| ---- | -------- | -------------------------- |
+| 场景 | 机制 | 是否需要 `modCompileOnly` |
+| ---- | ---- | ------------------------- |
 | 向其他模组提供静态配置、标签或标记 | `custom` 命名空间元数据 | 否 |
-| 可选对接其他模组的扩展接口或回调 | `entrypoints` 类型化入口点 | 是，通过 `modCompileOnly` |
-| 给可能未安装的模组打 Mixin 补丁 | `mixins` 目标自动跳过 / `constraints` | 按需，通过 `modCompileOnly` |
-| 允许对方不安装，但装了旧版要拦截 | `conflicts` 显式冲突 | 否 |
+| 可选对接其他模组的接口或回调 | `entrypoints` 类型化入口点 | 是 |
+| 给可能未安装的模组打 Mixin 补丁 | `mixins` 目标自动跳过 / `constraints` | 按需 |
+| 允许对方不安装，但安装了旧版时拦截 | `conflicts` 显式冲突 | 否 |
 
 ## 静态数据交换
 
-如果你的模组只需要把一些静态信息（例如模组列表标签、主页链接、功能开关、兼容参数）交给另一个模组读取，而不需要调用对方的任何 Java 代码，直接使用 `copper.mod.json` 中的 [`custom`](/zh/developers/mod-meta/#custom) 字段即可。
+如果只需把静态数据（如标签、主页链接、功能开关）提供给其他模组读取，无需调用对方的 Java 代码，直接使用 [`custom`](/zh/developers/mod-meta/#custom) 字段即可。
 
-提供方模组（`bob:coolmod`）在自己的 `copper.mod.json` 中以对方模组 id 为命名空间写入数据：
+提供方模组（`bob:coolmod`）以对方模组 id 为命名空间写入数据：
 
 ```json
 {
@@ -39,26 +39,23 @@ import { Aside } from '@astrojs/starlight/components';
 }
 ```
 
-消费方模组（`alice:modmenu`）在启动期遍历已加载模组读取即可，全程不触发对方任何类加载：
+消费方模组（`alice:modmenu`）遍历已加载模组读取，不会触发提供方任何类加载：
 
 ```java
 for (Mod mod : Loader.mods.getMods()) {
     if (mod.hasCustom("alice:modmenu")) {
         Jval cfg = mod.getCustom("alice:modmenu");
-        // 解析 badges、links 等字段
     }
 }
 ```
 
-这种方式不需要引入对方的编译依赖，即使 `alice:modmenu` 未安装，这段静态数据也完全无害。
-
 ## 行为集成与可选接口
 
-当模组 B（`bob:coolmod`）希望在模组 A（`alice:modmenu`）存在时注册配置界面、自定义组件或扩展逻辑，而在模组 A 不存在时照常独立运行，标准做法是使用 [`entrypoints`](/zh/developers/mod-meta/#entrypoints) 配合 `modCompileOnly`。
+当模组 B（`bob:coolmod`）希望在模组 A（`alice:modmenu`）存在时注册配置界面或扩展逻辑，且在模组 A 不存在时照常独立运行，使用 [`entrypoints`](/zh/developers/mod-meta/#entrypoints) 配合 `modCompileOnly`。
 
-### API 模组的写法
+### API 模组
 
-1. 在 `copper.mod.json` 中通过 `exports` 导出公开接口包，确保其他模组可以引用：
+1. 通过 `exports` 导出公开接口包：
 
 ```json
 {
@@ -72,7 +69,7 @@ for (Mod mod : Loader.mods.getMods()) {
 }
 ```
 
-2. 在合适时机（例如 `init()` 或界面构建时）以自身模组 id 作为入口点键查询并调用实现方：
+2. 在合适时机以自身模组 id 作为入口点键查询并调用实现方：
 
 ```java
 import copper.loader.Loader;
@@ -88,9 +85,9 @@ if (Loader.mods.entrypoints.has("alice:modmenu")) {
 }
 ```
 
-### 集成方模组的写法
+### 集成方模组
 
-1. 在 `build.gradle` 中使用 `modCompileOnly` 引入 `alice:modmenu` 的 Jar（仅参与编译与 IDE 补全，不会打包进产物）：
+1. 在 `build.gradle` 中使用 `modCompileOnly` 引入 `alice:modmenu`（仅参与编译，不打入产物）：
 
 ```groovy
 dependencies {
@@ -98,7 +95,7 @@ dependencies {
 }
 ```
 
-2. 在 `copper.mod.json` 中**不要**把 `alice:modmenu` 写入 `dependencies`，而是写入 `entrypoints`，并以对方模组 id 作为键或前缀（例如 `"alice:modmenu"` 或 `"alice:modmenu:screens"`）：
+2. 在 `copper.mod.json` 中不要把 `alice:modmenu` 写入 `dependencies`，而是通过 `entrypoints` 注册（键以对方模组 id 开头），必要时配合 `conflicts` 排除不兼容旧版：
 
 ```json
 {
@@ -117,11 +114,9 @@ dependencies {
 }
 ```
 
-<Aside type="tip" title="配合 conflicts 约束最低兼容版本">
-	上面示例中的 `"conflicts": { "alice:modmenu": "<2.0.0" }` 表达的语义正是“允许不装 `alice:modmenu`，但如果装了，版本必须 `>=2.0.0`”。`conflicts` 在目标缺失时直接通过，在命中旧版时拒绝启动并给出清晰提示。
-</Aside>
+`"conflicts": { "alice:modmenu": "<2.0.0" }` 表示允许不安装 `alice:modmenu`，但如果已安装，版本必须 `>=2.0.0`。
 
-3. 把所有引用 `alice.modmenu.api.*` 的代码**严格隔离在独立的兼容类**中：
+3. 将所有引用 `alice.modmenu.api.*` 的代码隔离在独立的兼容类中：
 
 ```java
 package bob.coolmod.compat;
@@ -131,25 +126,22 @@ import alice.modmenu.api.ModMenuApi;
 public class ModMenuCompat implements ModMenuApi {
     @Override
     public void registerScreens() {
-        // 仅在 alice:modmenu 存在并查询入口点时才会加载和执行
+        // 仅在 alice:modmenu 存在并查询入口点时加载执行
     }
 }
 ```
 
-### 为什么这套模式在容器隔离下成立
+未安装 `alice:modmenu` 时，没有任何代码查询 `"alice:modmenu"`，`ModMenuCompat` 不会被加载；已安装时，由于入口点键以 `"alice:modmenu"` 开头，Copper 会在解析阶段自动为 `bob:coolmod` 建立指向 `alice:modmenu` 导出类的可见性通道，可直接调用对方公开 API 而无需反射。
 
-- **未安装 `alice:modmenu` 时**：没有任何模组会查询 `"alice:modmenu"` 键，`ModMenuCompat` 从始至终不会被类加载器加载，因此不会触发 `ClassNotFoundException` 或 `NoClassDefFoundError`。
-- **已安装 `alice:modmenu` 时**：因为入口点键以 `"alice:modmenu"` 开头，Copper 在依赖解析阶段会自动为 `bob:coolmod` 建立指向 `alice:modmenu` **导出类**的容器依赖通道。`ModMenuCompat` 可以像正常强依赖一样直接引用对方导出的全部公开 API 类，无需手写反射，也不破坏类隔离。
-
-<Aside type="caution" title="不要在主类或常驻类里直接引用可选模组的类型">
-	不要在 `BobMod` 主类的字段类型、方法签名或 `import` 中直接出现 `alice.modmenu.api.*`。即使代码路径在运行时不会走到，JVM 在类验证或解析阶段仍可能提前查找这些类型，导致目标模组未安装时直接崩溃。所有对可选模组类型的直接引用都应收敛在入口点兼容类内部。
+<Aside type="caution" title="不要在主类或常驻类中直接引用可选模组类型">
+	不要在主类的字段类型、方法签名或 `import` 中出现 `alice.modmenu.api.*`。即使运行时不会走到对应分支，JVM 在类验证或解析阶段仍可能尝试加载这些类型，导致目标模组缺失时崩溃。
 </Aside>
 
 ## 可选模组的 Mixin 补丁
 
-### 目标模组本身是可选的
+### 目标模组可能未安装
 
-在 `copper.mod.json` 的 `mixins` 字段中声明第三方模组目标时，如果运行环境中没有安装该模组，加载器只会输出一条警告并跳过这份 Mixin 配置，不会中断启动：
+在 `copper.mod.json` 的 `mixins` 中声明第三方模组目标时，如果目标未安装，加载器会打印警告并跳过该配置，不会中断启动：
 
 ```json
 "mixins": {
@@ -158,11 +150,11 @@ public class ModMenuCompat implements ModMenuApi {
 }
 ```
 
-如果该补丁只适配目标模组的特定版本，可以在 `mixins/other.json` 中进一步使用[版本过滤](/zh/developers/mixin/config/#按版本过滤)筛选生效的 Mixin 类。
+如需按目标模组版本区分补丁，可在 `mixins/other.json` 中使用[版本过滤](/zh/developers/mixin/config/#按版本过滤)。
 
-### 根据其他模组是否存在来开关游戏本体 Mixin
+### 按其他模组存在状态开关游戏本体 Mixin
 
-有时你的 Mixin 目标是 `mindustry`（始终存在），但某条补丁只想在安装了另一个模组时才生效（或者安装了对方时主动退让避冲突）。可以在 `extensions` 包内实现一个 `IEnvironmentTokenProvider` 暴露模组存在状态，再在 `@Mixin` 上用 `constraints` 控制是否应用（详见[扩展包](/zh/developers/extensions/)）：
+如果 Mixin 目标是 `mindustry`，但只想在安装了某个可选模组时生效（或在安装对方时退让），可在 `extensions` 包中实现 `IEnvironmentTokenProvider`，再配合 `@Mixin` 的 `constraints` 控制（详见[扩展包](/zh/developers/extensions/)与[运行时约束与 Token Provider](/zh/developers/mixin/reference/#运行时约束与-token-provider)）：
 
 ```java
 package bob.coolmod.ext;
@@ -187,7 +179,7 @@ public class CompatTokens implements IEnvironmentTokenProvider {
 }
 ```
 
-先在 `copper.mod.json` 中将该包声明为 `extensions`，再在 `mixins/mindustry.json` 中注册该 Token Provider：
+在 `copper.mod.json` 中声明 `extensions`，并在 `mixins/mindustry.json` 中注册：
 
 ```json
 // copper.mod.json (meta 内)
@@ -209,8 +201,6 @@ public class CompatTokens implements IEnvironmentTokenProvider {
 }
 ```
 
-随后在 Mixin 类上声明约束（详见[运行时约束与 Token Provider](/zh/developers/mixin/reference/#运行时约束与-token-provider)）：
-
 ```java
 @Mixin(value = SomeGameClass.class, constraints = "HAS_OTHER_MOD(1)")
 public abstract class OtherCompatMixin {
@@ -220,7 +210,7 @@ public abstract class OtherCompatMixin {
 
 ## 运行期状态探测
 
-如果你只是想根据某个模组是否安装调整自己的内部逻辑（不需要直接引用对方的类），可以直接通过 `Loader.mods` 查询：
+只需根据某个模组是否安装调整内部逻辑（不直接引用对方的类）时，可直接查询 `Loader.mods`：
 
 ```java
 Mod other = Loader.mods.getModById("other:mod");
@@ -229,11 +219,4 @@ if (other != null && VersionFilters.parseMod(">=2.0.0").check(other.version)) {
 }
 ```
 
-需要留意的是，单纯调用 `getModById` 并不会打开跨容器的类可见性。如果你的兼容分支需要直接调用对方的公开类或接口，请使用前文的 `entrypoints` 模式，让 Copper 自动建立受控的导出类通道。
-
-## 常见做法对照
-
-- **只需要告诉对方一些配置或标签**：用 `custom`，避免为静态数据引入代码依赖。
-- **需要把回调、界面或实现交给对方调用**：用 `entrypoints`（键以对方模组 id 开头）+ `modCompileOnly`，兼容代码单独成类。
-- **需要限制对方已安装时的版本下限**：用 `conflicts` 排除不兼容旧版，而不是把对方放进 `dependencies`。
-- **需要给可选模组打补丁**：直接写入 `mixins` 目标，或用 `tokenProviders` + `constraints` 控制条件注入。
+调用 `getModById` 不会打开跨容器的类可见性；需要直接引用对方类型时请使用 `entrypoints`。

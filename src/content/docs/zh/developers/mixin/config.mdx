@@ -5,15 +5,11 @@ description: Copper 版 Mixin 配置文件（assets/copper/ 下）的完整语�
 
 import { Aside } from '@astrojs/starlight/components';
 
-Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` 格式。它使用统一的 `{ "version": 1, "config": { ... } }` 封装（与 `copper.mod.json` 一致，**版本号仍为 `1`**），移除了无用的遗留 Sponge/MC 字段，并同时支持：
-
-- 扁平、版本过滤或按运行端（side）划分的 `mixins`；
-- 声明式的 `access` 访问拓宽（`accessible`、`extendable`、`mutable`）；
-- 按模块分组的 `options.mixin` 与 `options.access`。
+Copper 使用统一的 `{ "version": 1, "config": { ... } }` 格式配置 Mixin，而不是原版 SpongePowered Mixin 的 `mixins.json`。该格式同时承载 `mixins`（支持按端与按版本过滤）、`access` 访问拓宽以及 `options`。
 
 ## 文件位置与引用
 
-配置文件放在模组 Jar 的 **`assets/copper/`** 下，路径由 `copper.mod.json` 的 `mixins` 字段指定：
+配置文件存放在 Jar 内的 `assets/copper/` 下，由 `copper.mod.json` 的 `mixins` 字段按相对路径引用：
 
 ```json
 {
@@ -26,9 +22,9 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
 }
 ```
 
-上面的配置引用 Jar 内的 `assets/copper/mixins/mindustry.json`。
+上述配置指向 `assets/copper/mixins/mindustry.json`。
 
-## 顶层结构
+## 完整结构示例
 
 ```json
 {
@@ -59,46 +55,41 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
 }
 ```
 
-<Aside type="note" title="已移除的遗留 Sponge/MC 字段">
-	以下未使用的遗留字段已被移除，请勿再书写：`refmap`、`refmapWrapper`、`minVersion`、`compatibilityLevel`、`requiredFeatures`、`target`、`parent`、`setSourceFile`、`verbose`。
+<Aside type="note" title="已移除的遗留字段">
+	以下原版 Sponge / Minecraft 字段已移除，请勿写入：`refmap`、`refmapWrapper`、`minVersion`、`compatibilityLevel`、`requiredFeatures`、`target`、`parent`、`setSourceFile`、`verbose`。
 </Aside>
 
-## 字段详解
+## 字段说明
 
 ### `version`
 
-顶层字段。类型：整数
-
-- 格式版本号，当前为 `1`（无版本升级）。非法版本号报错 `mixin config version is not supported`。
+顶层整数，格式版本号，当前恒为 `1`。非法值会触发 `mixin config version is not supported`。
 
 ### `config`
 
-顶层字段。类型：对象
-
-- 配置主体，包含下列字段。
+顶层对象，包含下列配置项。
 
 ### `package`
 
-- 类型：字符串（当省略 `mixins` 时可选，例如纯 `access` 配置）
-- Mixin 类所在的**基础包**。`mixins` 中列出的类名都是相对于该包的（只写简单类名）。
+字符串，Mixin 类所在的基础包（省略 `mixins` 时可选，例如纯 `access` 配置）。`mixins` 中填写的类名均为相对于该包的名称：
 
 ```json
 "package": "example.examplemod.patch.impl",
 "mixins": ["MyPatch"]
-// 实际类：example.examplemod.patch.impl.MyPatch
+// 实际类名：example.examplemod.patch.impl.MyPatch
 ```
 
 ### `mixins`
 
 支持三种写法：
 
-1. **扁平数组**（视为 `common`，对所有端与所有版本生效）：
+1. 扁平数组（视为 `common`，对所有端和版本生效）：
 
    ```json
    "mixins": ["CommonPatch", "AlwaysPatch"]
    ```
 
-2. **版本过滤对象**（键为版本过滤器，值为类名字符串或数组，对所有端生效）：
+2. 版本过滤对象（键为版本过滤器，值为类名字符串或数组，对所有端生效）：
 
    ```json
    "mixins": {
@@ -108,7 +99,7 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
    }
    ```
 
-3. **按运行端（side）划分的对象**：键为 `common`、`client`、`server`；每个键的值同样支持单个类名字符串、类名数组或版本过滤对象：
+3. 按运行端划分的对象（键为 `common`、`client`、`server`，每个键的值支持单个类名、类名数组或版本过滤对象）：
 
    ```json
    "mixins": {
@@ -121,41 +112,30 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
    }
    ```
 
-#### 运行端检测规则
-
-| 运行环境 | 激活的端键 |
+| 运行环境 | 生效的端键 |
 | -------- | ---------- |
-| `Desktop` | `["client"]`（以及 `common`） |
-| `Server` | `["server"]`（以及 `common`） |
+| `Desktop` | `common`、`client` |
+| `Server` | `common`、`server` |
 
-#### 版本过滤合并行为
+#### 按版本过滤
 
-1. 加载器取目标的版本号（例如游戏版本 `v8 159.7` 或其他模组的 SemVer 版本）；
-2. 先按当前运行端选出激活的端键（`common` + 端专属键）；
-3. 逐条把版本过滤器键进行匹配：目标为游戏本体时使用[游戏版本过滤器](/zh/developers/versions/#游戏版本与游戏版本过滤器)，目标为其他模组时使用 [SemVer 过滤器](/zh/developers/versions/#semver-过滤器表达式语法)；
-4. **所有匹配**的条目被合并进一个数组（去重），作为最终生效的 Mixin 列表。
+加载器读取目标容器的版本号后，先选出当前运行端生效的端键，再逐条匹配版本过滤器键（目标为游戏本体时使用[游戏版本过滤器](/zh/developers/versions/#游戏版本与游戏版本过滤器)，目标为其他模组时使用 [SemVer 过滤器](/zh/developers/versions/#semver-过滤器表达式语法)），最后将所有命中的条目去重合并。键 `"*"` 始终匹配。
 
-**特殊键 `"*"`**：永远匹配，等价于"所有版本都应用"。
-
-<Aside type="tip" title="编译期接口注入由 Smelter 自动完成">
-	使用 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 插件时，Smelter 会自动扫描模组的 `@Mixin` 源码（`implements`）以及 `modCompileOnly` 依赖 JAR 中的 Mixin 字节码，在编译期将接口织入目标类，IDE 中可直接识别。
-</Aside>
+使用 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 时，插件会自动扫描模组 `@Mixin` 源码的 `implements` 接口以及 `modCompileOnly` 依赖 JAR 中的 Mixin 字节码，在编译期完成接口织入。
 
 ### `access`
 
-用于声明访问拓宽（类似 access widener / AT），包含三个数组字段，也支持按端（`common` / `client` / `server`）分组：
+声明 Pre-Mixin 访问拓宽，包含三个数组字段（同样支持按 `common` / `client` / `server` 分组）：
 
-- `accessible`：使类、字段或方法变为 `public`
-- `extendable`：移除 `final`（类或方法），使其可被继承或覆写
-- `mutable`：移除字段的 `final`（使其可写）
+- `accessible`：将类、字段或方法改为 `public`
+- `extendable`：移除类或方法的 `final`
+- `mutable`：移除字段的 `final`
 
-目标语法：
-
-| 写法 | 含义 |
+| 目标写法 | 含义 |
 | ---- | ---- |
 | `pkg.Class` | 指定类 |
 | `pkg.Class#field` | 指定字段 |
-| `pkg.Class#method` | 指定方法（拓宽该名称的**所有重载**） |
+| `pkg.Class#method` | 指定名称的所有重载方法 |
 | `pkg.Class#method(desc)` | 指定精确描述符的方法 |
 
 ```json
@@ -169,53 +149,48 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
 }
 ```
 
-**无需版本过滤**：当目标类/成员存在时自动应用；目标不存在时静默跳过。
+`access` 不做版本过滤：目标存在时应用，不存在时静默跳过。
 
 ### `options`
 
-按子模块分组的选项对象：
+按模块分组的选项对象：
 
-- **`options.mixin`**：
-  - `required`：布尔值，默认 `true`。为 `true` 时，如果本配置中的**任何** Mixin 应用失败，加载直接失败。
-  - `configPriority`：整数，默认 `1000`。配置级优先级。
-  - `mixinPriority`：整数，默认 `1000`。Mixin 级默认优先级。
-  - `plugin`：可选，Mixin 配置插件类名（`IMixinConfigPlugin`）。
-  - `injectors`：可选，注入器相关配置对象。
-  - `overwrites`：可选，覆写相关配置对象。
-  - `tokenProviders`：可选，`string[]`。声明由该模组提供的自定义 `IEnvironmentTokenProvider` 实现类全限定名列表，自动注册到当前模组 ID 对应的命名空间下，供 `constraints` 运行时安全校验使用。
+- `options.mixin`：
+  - `required`：布尔值，默认 `true`。为 `true` 时，配置中任意 Mixin 应用失败都会导致启动失败。
+  - `configPriority`：整数，默认 `1000`，配置级优先级。
+  - `mixinPriority`：整数，默认 `1000`，Mixin 级默认优先级。
+  - `plugin`：`IMixinConfigPlugin` 实现类全限定名（可选）。
+  - `injectors`：注入器选项对象（可选）。
+  - `overwrites`：覆写选项对象（可选）。
+  - `tokenProviders`：`string[]`（可选），声明 `IEnvironmentTokenProvider` 实现类全限定名，自动注册到当前模组 ID 命名空间下供 `constraints` 使用。
+- `options.access`：预留对象，供后续 `access` 选项使用。
 
-<Aside type="caution" title="插件与扩展类必须放在 extensions 包中">
-	`options.mixin.plugin`、`tokenProviders` 以及自定义的 `InjectionPoint`、`ITargetSelectorDynamic`、`IMixinErrorHandler` 均通过容器的 `ExtensionClassLoader` 加载。请务必将它们所在的包声明到 `copper.mod.json` 的 [`extensions`](/zh/developers/mod-meta/#extensions) 数组中，否则引擎将无法找到对应类；完整规则与隔离边界见[扩展包](/zh/developers/extensions/)。
+<Aside type="caution" title="插件与扩展类须位于 extensions 包">
+	`options.mixin.plugin`、`tokenProviders` 以及自定义 `InjectionPoint`、`ITargetSelectorDynamic`、`IMixinErrorHandler` 均由 `ExtensionClassLoader` 加载，必须将其所在包声明在 `copper.mod.json` 的 [`extensions`](/zh/developers/mod-meta/#extensions) 中，详见[扩展包](/zh/developers/extensions/)。
 </Aside>
-- **`options.access`**：预留字段，供未来 `access` 相关选项使用。
 
-## 版本过滤器写法速查
-
-键的写法与依赖版本过滤一致：注入游戏本体时按[游戏版本过滤器](/zh/developers/versions/#游戏版本与游戏版本过滤器)解析，注入其他模组时按 [SemVer 过滤器](/zh/developers/versions/#semver-过滤器表达式语法)解析：
+## 版本过滤器速查
 
 | 写法 | 游戏版本示例 | 模组版本示例 | 含义 |
 | ---- | ------------ | ------------ | ---- |
-| `*` | `"*"` | `"*"` | 总是匹配 |
-| 精确 | `"159.7"`、`"27179"`、`"v8"` | `"1.2.3"` | 精确版本（正式版 / BE / 大版本 / SemVer） |
+| `*` | `"*"` | `"*"` | 任意版本 |
+| 精确 | `"159.7"`、`"27179"`、`"v8"` | `"1.2.3"` | 精确匹配 |
 | 通配 | `"159.*"`、`"v*"` | `"1.x"` | 分量通配 |
 | 比较 | `">=159"`、`"<27179"`、`">=v8"` | `">=1.0.0"` | 比较 |
-| 区间 | `"146 - 159"`、`"24369 - 27179"` | `"1.0.0 - 2.0.0"` | 闭区间（游戏版本两端须同形式） |
-| 组合 | `">=27179 \|\| >=159"` | `"(>=1.0.0 && <1.5.0) \|\| 2.0.0"` | 与/或/分组 |
-| 字符串回退 | — | `"some-version"` | 模组版本解析失败时按精确字符串匹配 |
+| 区间 | `"146 - 159"`、`"24369 - 27179"` | `"1.0.0 - 2.0.0"` | 闭区间（游戏版本两端须同记法） |
+| 组合 | `">=27179 \|\| >=159"` | `"(>=1.0.0 && <1.5.0) \|\| 2.0.0"` | 逻辑组合 |
+| 字符串回退 | — | `"some-version"` | 解析失败时按字符串精确匹配 |
 
 ## 常见问题
 
-### 配置找到了但一个 Mixin 都没生效
+### 配置已加载但 Mixin 未生效
 
-- 确认 `package` + 类名拼出的全限定名与实际类一致；
-- 确认运行端（`common`/`client`/`server`）与版本过滤器均匹配当前环境（用 `-d` 或 `--verbose` 查看，见[入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)）；
-- 确认目标 id 正确（`mindustry` 或模组 id）。
+检查 `package` 与类名拼接出的全限定名是否正确，核对当前运行端（`common`/`client`/`server`）和版本过滤器是否匹配（可用 `-d` 或 `--verbose` 查看日志，见[入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)），并确认 `copper.mod.json` 中的目标 id 正确。
 
-### 报 `failed to find mixin config in copper assets of mod A`
+### `failed to find mixin config in copper assets of mod A`
 
-- 配置文件不存在于 Jar 的 `assets/copper/<配置路径>` 处；
-- 检查打包配置是否把 `res/` 打进了 Jar（见[快速开始](/zh/developers/getting-started/)）。
+Jar 内缺少 `assets/copper/<配置路径>` 文件，检查资源目录配置是否将 `res/` 正确打包进 Jar（见[快速开始](/zh/developers/getting-started/)）。
 
-### 报 `mixin config version is not supported`
+### `mixin config version is not supported`
 
-- 顶层 `version` 字段缺失或不为 `1`。
+配置文件缺少顶层 `version` 字段或值不为 `1`。

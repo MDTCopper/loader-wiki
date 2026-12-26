@@ -5,23 +5,23 @@ description: 直接运行桌面版加载器 Jar 的启动方式与参数参考�
 
 import { Aside } from '@astrojs/starlight/components';
 
-玩家通过 [Copper Launcher](/zh/players/desktop/) 使用 Copper，不需要命令行。本页面向需要直接运行加载器 Jar 的场景：调试模组、写脚本，或把加载器集成进自己的启动方式。
+普通玩家建议使用 [Copper Launcher](/zh/players/desktop/)。本页适用于需要直接运行加载器 Jar 的场景，例如调试模组、编写启动脚本或集成自定义启动器。
 
 ## 准备
 
-1. **游戏 Jar**：官方发布的**桌面版** Jar，例如从 [Mindustry 官方仓库 Release](https://github.com/Anuken/Mindustry/releases) 下载的 `Mindustry-Desktop-xxx.jar`，或 [MindustryBuilds](https://github.com/Anuken/MindustryBuilds/releases) 的 BE 构建。
-2. **加载器 Jar**：从 [MDTCopper/loader 的 Release](https://github.com/MDTCopper/loader/releases) 下载——带版本号的**发行版** `standalone-<版本>.jar`（固定不动，例如 `standalone-0.2.0.jar`），或者每次 push 都会重建的**快照** `standalone-snapshot.jar`（两者区别见下文）。本文后续示例统一把它写作 `CopperLoader.jar`。
-3. **Java 17–27**：Copper 的 Mixin 引擎要求 Java 17+，加载器当前声明的支持范围是 **17 到 27**。这个范围写在 loader 仓库 `gradle.properties` 的 `javaVersionRange` 里，构建时连同版本号一起写进 Jar 内的 `version.properties`，供启动器与工具判断该配哪版 Java。低于 17 会直接失败并抛出 `UnsupportedClassVersionError`；高于 27 同样不行——Mixin 解析标准库类时读的是运行中 JRE 的 modules，而加载器内置的 ASM 只认到 Java 27 的类文件版本，详见[启动报错 · Java 版本问题](/zh/developers/startup-errors/#java-版本问题)。游戏本身的要求更高：**Mindustry v9 起要求 Java 25**，游戏 Jar 换成 v9 之后，请把这里的 `java` 也换成 JDK 25 或更高（上限 27），否则同样会因为版本过低而启动失败。
+1. **游戏 Jar**：官方桌面版 Jar，可从 [Mindustry Release](https://github.com/Anuken/Mindustry/releases) 或 [MindustryBuilds](https://github.com/Anuken/MindustryBuilds/releases)（BE）下载。
+2. **加载器 Jar**：从 [MDTCopper/loader Release](https://github.com/MDTCopper/loader/releases) 下载发行版 `standalone-<版本>.jar`（如 `standalone-0.2.0.jar`）或快照版 `standalone-snapshot.jar`。下文示例统一简写为 `CopperLoader.jar`。
+3. **Java 17–27**：加载器要求 Java 17 及以上，上限为 Java 27（受内置 ASM 类文件版本限制；低于 17 会抛出 `UnsupportedClassVersionError`，高于 27 会在 Mixin 解析标准库时报错，详见[启动报错 · Java 版本问题](/zh/developers/startup-errors/#java-版本问题)）。Mindustry v9 起要求 Java 25，运行 v9 时请使用 JDK 25–27。
 
 ## 启动
 
-把两个 Jar 放在同一个目录，执行：
+将游戏 Jar 与加载器 Jar 放在同一目录下并执行：
 
 ```bash
 java -jar CopperLoader.jar -G mindustry.jar
 ```
 
-启动时控制台会打印类似下面的日志，表示加载器已初始化：
+启动成功时控制台会输出加载器版本与游戏信息：
 
 ```
 CopperLoader v0.2.0
@@ -30,87 +30,80 @@ Found N mods.
 Launching game.
 ```
 
-<Aside type="tip" title="首次启动">
-	首次启动时，Copper 会在模组文件夹中自动释放**核心模组**（`copper-core.jar`）。不要删除它，它是加载器的组成部分。
-</Aside>
+首次启动时，加载器会在模组目录中自动释放核心模组 `copper-core.jar`，请勿删除。
 
 ## 发行版与快照
 
-首行就是加载器的版本标签，据此可以分辨手里这份是哪种构建：
+首行日志（以及 `-v` / `--version` 的输出）会标明当前构建类型：
 
-| 构建 | 首行 |
+| 构建类型 | 输出示例 |
 | ---- | ---- |
 | 发行版（`-Prelease` 构建） | `CopperLoader v0.2.0` |
-| 快照，且它对应的 commit 远程上有 | `CopperLoader snapshot+a1b2c3d` |
-| 快照，工作区有改动或提交只有本地有 | `CopperLoader snapshot+custom` |
+| 快照（对应 commit 已推送到远程） | `CopperLoader snapshot+a1b2c3d` |
+| 快照（工作区有未提交改动或仅在本地） | `CopperLoader snapshot+custom` |
 
-`-v` / `--version` 打印的是同一个标签。
-
-<Aside type="note" title="快照不显示数字版本">
-	不带 `-Prelease` 的构建一律是快照，只带 commit 或 `custom` 标记。它内部**仍然**带着 `gradle.properties` 里声明的数字版本——那是给模组依赖检查比较用的：模组声明 `"loader": ">=0.2.0"` 时按它判断，与显示出来的标签无关。
-</Aside>
+不带 `-Prelease` 构建的 Jar 一律显示为快照标签，但内部仍包含 `gradle.properties` 中声明的数字版本号。模组依赖校验（如 `"loader": ">=0.2.0"`）依据的是内部数字版本，不受显示标签影响。
 
 ## 参数
 
-| 参数 | 长参数 | 说明 |
+| 短参数 | 长参数 | 说明 |
 | ---- | ------ | ---- |
-| `-G <path>` | `--game-jar` | 游戏 Jar **或目录**的类路径（必填，**可重复**） |
-| `-D <path>` | `--game-data` | 游戏数据目录（默认当前工作目录下的 `.mindustry`） |
-| | `--main <class>` | 指定游戏主类（默认按游戏 Jar 自动识别） |
-| | `--init` | 创建数据目录与模组文件夹后退出，不启动游戏 |
-| `-d` | `--debug` | 输出调试级日志 |
-| | `--verbose` | 输出更详细的日志 |
-| `-v` | `--version` | 打印加载器的版本标签后退出 |
-| | `--vanilla` | 原版模式：只加载原版 Mindustry 模组、核心模组与 Copper 插件（见下文） |
+| `-G <path>` | `--game-jar` | 游戏 Jar 或目录的类路径（必填，可重复） |
+| `-D <path>` | `--game-data` | 游戏数据目录（默认为当前工作目录下的 `.mindustry`） |
+| | `--main <class>` | 手动指定游戏主类（默认从游戏 Jar 自动识别） |
+| | `--init` | 创建数据目录与模组文件夹后直接退出，不启动游戏 |
+| `-d` | `--debug` | 开启调试级日志 |
+| | `--verbose` | 开启详细日志 |
+| `-v` | `--version` | 打印加载器版本标签后退出 |
+| | `--vanilla` | 原版模式：仅加载原版 Mindustry 模组、核心模组与 Copper 插件 |
 | | `--mixin-flag <flag1,flag2,...>` | 添加全局 Mixin 环境标志（可重复） |
-| | `--mixin-audit` | 启动时审计所有已注册的 Mixin，全部通过以退出码 0 退出，存在失败以退出码 1 退出，适合 CI 使用 |
-| | `--mod-debug-jar <path>` | 要调试的模组**已安装**的 Jar 路径（见下文） |
-| | `--mod-debug-classpath <path>` | 该模组的编译输出（目录或 Jar），调试时用它取代 Jar 里的同名类 |
+| | `--mixin-audit` | 启动时审计所有已注册的 Mixin，全部通过返回退出码 0，有失败返回 1，适合 CI 使用 |
+| | `--mod-debug-jar <path>` | 要调试的模组已安装的 Jar 路径 |
+| | `--mod-debug-classpath <path>` | 该模组的编译输出目录或 Jar，调试时优先替换 Jar 中的同名类 |
 
-<Aside type="note" title="三个容易踩的点">
-	**`-G` 可以重复指定**：多个条目会按顺序组成游戏容器的类路径，用于游戏本体被拆成多个 Jar、需要额外补丁 Jar，或直接拿**解压出来的目录**当类路径的场景。Jar 与目录都认：
+参数使用说明：
 
-	```bash
-	java -jar CopperLoader.jar -G mindustry.jar -G mindustry-patch.jar
-	java -jar CopperLoader.jar -G ./mindustry-extracted
-	```
+- `-G` 可以重复指定，多个 Jar 或解压目录会按顺序拼成游戏容器的类路径：
 
-	**`-D` 只影响数据目录**：不指定时默认为当前工作目录下的 `.mindustry`，与启动器里的默认位置不是一回事（见[使用桌面版 · 模组放在哪里](/zh/players/desktop/#模组放在哪里)）。
+```bash
+java -jar CopperLoader.jar -G mindustry.jar -G mindustry-patch.jar
+java -jar CopperLoader.jar -G ./mindustry-extracted
+```
 
-	**`--` 之后的参数原样转发给游戏本体**（Mindustry 主类），例如：
+- `-D` 未指定时默认使用当前工作目录下的 `.mindustry`，与启动器的默认数据目录不同（见[使用桌面版 · 模组放在哪里](/zh/players/desktop/#模组放在哪里)）。
+- `--` 之后的参数会原样转发给 Mindustry 主类，例如启动服务端：
 
-	```bash
-	java -jar CopperLoader.jar -G mindustry.jar -- -server
-	```
+```bash
+java -jar CopperLoader.jar -G mindustry.jar -- -server
+```
 
-	`--main` 覆盖自动识别的游戏主类，仅在识别失败或需要自定义入口时使用。
-</Aside>
+- `--main` 仅在自动识别游戏主类失败或需要自定义入口时使用。
 
 ## 原版模式
 
-`--vanilla` 让加载器**只启动原版游戏、跳过普通 Copper 模组**：
+`--vanilla` 用于跳过普通 Copper 模组、仅以原版环境启动游戏：
 
-- 加载原版 Mindustry 模组、核心模组，以及 Copper **插件**——即声明了 `"hidden": true` 的 Copper 模组（见[模组元数据 · hidden](/zh/developers/mod-meta/#hidden)）；
-- 自定义网络数据包不会注册（不会调用 `registerPackets()`），避免与原版联机协议冲突；
-- 游戏内版本号会附加 `(vanilla mode)` 标记。
+- 仅加载原版 Mindustry 模组、核心模组以及声明了 `"hidden": true` 的 Copper 插件（见[模组元数据 · hidden](/zh/developers/mod-meta/#hidden)）。
+- 不调用 `registerPackets()`，避免自定义数据包影响原版联机协议。
+- 游戏内版本号会附加 `(vanilla mode)` 后缀。
 
-桌面端需要纯净的原版环境时，直接运行官方 Mindustry Jar 即可；**希望在原版游戏中保留插件**时才需要它（Android 端通过 [android-bridge 平台](/zh/developers/android-bridge/#加载器与模组) 启动时同样可用）。
+桌面端若只需纯净原版，直接运行官方 Mindustry Jar 即可；需要在原版游戏中保留插件时才使用 `--vanilla`。Android 端通过 [android-bridge 平台](/zh/developers/android-bridge/#加载器与模组) 启动时同样支持此参数。
 
 ## 日志与调试
 
-| 想要什么 | 用什么 |
-| -------- | ------ |
-| 更详细的加载器与 Mixin 日志 | `-d`（调试）或 `--verbose`（详细） |
-| 添加全局 Mixin 环境标志 | `--mixin-flag <flag1,flag2,...>` |
-| 审计所有已注册的 Mixin（CI 用） | `--mixin-audit` |
-| 在 IDE 里调试某个模组（含热交换） | `--mod-debug-jar` + `--mod-debug-classpath`（见下文） |
-| 按报错找原因 | [启动报错](/zh/developers/startup-errors/) |
+| 需求 | 参数 / 参考 |
+| ---- | ------ |
+| 加载器与 Mixin 调试日志 | `-d` 或 `--verbose` |
+| 全局 Mixin 环境标志 | `--mixin-flag <flag1,flag2,...>` |
+| 审计全部 Mixin（CI） | `--mixin-audit` |
+| IDE 断点调试与热交换 | `--mod-debug-jar` + `--mod-debug-classpath` |
+| 报错排查 | [启动报错](/zh/developers/startup-errors/) |
 
-启动日志写在数据目录下的 `last_log.txt`，出错时可以先看它。
+启动日志位于数据目录下的 `last_log.txt`。
 
 ## 调试模组
 
-在 IDE 里调试模组时，把模组**已安装的 Jar** 与**编译输出**（目录或 Jar）一起交给加载器，游戏就用你刚编译出来的类：
+在 IDE 中调试模组时，同时传入模组已安装的 Jar 路径与编译输出路径：
 
 ```bash
 java -jar CopperLoader.jar -G mindustry.jar \
@@ -118,21 +111,18 @@ java -jar CopperLoader.jar -G mindustry.jar \
   --mod-debug-classpath build/classes/java/main
 ```
 
-<Aside type="note" title="两个参数必须同时给">
-	只给其中一个会打印 `ignoring mod debug request` 告警并**忽略整个请求**，游戏照常按 Jar 里的类启动。
-	`--mod-debug-jar` 必须是加载器**实际加载的那一份**的路径（模组文件夹里的那个文件）；路径对不上时同样只告警，不会用调试类路径。
+<Aside type="caution" title="两个参数必须同时提供">
+	仅提供其中一个参数时，加载器会输出 `ignoring mod debug request` 并忽略整个调试请求。`--mod-debug-jar` 必须指向模组目录中实际被加载的那份 Jar，路径不一致同样会被忽略。
 </Aside>
 
-它能做这些：
+调试模式的行为：
 
-- **改代码立即生效**：重新编译后，游戏里跑的就是新代码——已经在运行的类可以**热交换**（不重启游戏就换掉已经加载的类），下一次调用就走新代码；改 Mixin 也一样，注入会重新应用到目标类。普通 JDK 下热交换只能改**方法体**，增删字段、增删方法、改继承关系要重启游戏；换成 [JetBrains Runtime](https://github.com/JetBrains/JetBrainsRuntime) 并加上 `-XX:+AllowEnhancedClassRedefinition` 后这个限制会放宽，见[快速开始 · 增强热交换](/zh/developers/getting-started/#增强热交换)；
-- **只替换你调试的这个模组**：其他模组与游戏本体不会用你的编译输出；你 Mixin 到它们身上的部分照常注入，也会一起更新；
-- **改元数据要重新打包**：`copper.mod.json`（id、Mixin 配置路径、依赖等）读的仍是 Jar 里的那份。
+- 代码重新编译后可通过热交换直接更新已加载的类和 Mixin，无需重启游戏。标准 JDK 下仅支持修改方法体；使用 [JetBrains Runtime](https://github.com/JetBrains/JetBrainsRuntime) 并启用 `-XX:+AllowEnhancedClassRedefinition` 后可支持增删字段、方法与修改继承关系，见[快速开始 · 增强热交换](/zh/developers/getting-started/#增强热交换)。
+- 编译输出只替换当前调试模组的类，不影响其他模组和游戏本体；对该模组的 Mixin 目标注入会同步更新。
+- 元数据 `copper.mod.json` 仍从 Jar 读取，修改元数据或 Mixin 配置后需要重新打包并重启。
 
-热交换由加载器自己准备，不用你加 `-javaagent`，也不用改启动方式。这是桌面端命令行能力，Android 端不使用。
-
-用官方模板 [mod-template](https://github.com/MDTCopper/mod-template) 起项目时，[`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 插件会自动构造这条命令，直接运行 `./gradlew runClient`（或 `runServer`）即可，不需要自己敲，见[快速开始 · 调试](/zh/developers/getting-started/#调试)。
+热交换代理由加载器自行拉起，无需手动传入 `-javaagent`。使用 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 时，直接运行 `./gradlew runClient` 或 `./gradlew runServer` 即可自动拼接上述参数（见[快速开始 · 调试](/zh/developers/getting-started/#调试)）。
 
 ## Android 端
 
-Android 端同样运行这份 `standalone-<版本>.jar`：通过 [android-bridge 平台](/zh/developers/android-bridge/) 在设备上起一个真 JVM，由 [loader-wrapper](https://github.com/MDTCopper/loader-wrapper) 接管并拉起桌面版加载器，运行方式由启动器安排。
+Android 端运行的是同一份 `standalone-<版本>.jar`，通过 [android-bridge 平台](/zh/developers/android-bridge/) 在设备上拉起真 JVM 并由 [loader-wrapper](https://github.com/MDTCopper/loader-wrapper) 接管启动。

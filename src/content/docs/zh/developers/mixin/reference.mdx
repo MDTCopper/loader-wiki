@@ -6,7 +6,7 @@ description: 基于 SpongePowered Mixin 源码整理的完整注解参考。
 import { Aside } from '@astrojs/starlight/components';
 
 
-本文档基于 SpongePowered Mixin 源码（`org.spongepowered.asm.mixin` 包）与 Copper Mixin 扩展整理，以实例驱动的方式详尽介绍所有注解的用法。Copper Mixin 原生内置了 **MixinExtras 0.5.4**（`com.llamalad7.mixinextras.*`，包含运行时与注解处理器）、**枚举扩展（Enum Extension）** 以及 **Copper 运行时 `constraints` token**，**无需添加任何额外依赖**即可开箱即用。
+本文档基于 SpongePowered Mixin 源码（`org.spongepowered.asm.mixin` 包）与 Copper Mixin 扩展整理。Copper Mixin 内置 MixinExtras 0.5.4（`com.llamalad7.mixinextras.*`，包含运行时与注解处理器）、枚举扩展以及运行时 `constraints` Token，无需额外引入依赖。
 
 建议在开始之前先查看：
 
@@ -1325,7 +1325,7 @@ private void wrapUpdateTile(Operation<Void> original) {
 
 ### @Redirect
 
-用你的方法**替换**目标中的方法调用、字段访问或 new 操作。比 `@Inject` 更底层，可以直接改变程序逻辑。
+用当前方法替换目标中的方法调用、字段访问或 `new` 操作。
 
 > **多模组兼容性建议：** 同一注入点只能有一个 `@Redirect` 生效。需要多模组兼容时，建议优先使用可链式组合的 [`@WrapOperation`](#wrapoperation)、[`@ModifyExpressionValue`](#modifyexpressionvalue)、[`@WrapWithCondition`](#wrapwithcondition) 或 [`@ModifyReceiver`](#modifyreceiver)。
 
@@ -2329,7 +2329,7 @@ private Object getFieldValue(SomeClass owner) {
 
 ## 运行时约束与 Token Provider
 
-`constraints` 是一种**运行时安全网**：它在 Mixin 应用时从环境获取 token 值，与声明的范围比较，不满足就抛 `ConstraintViolationException`，阻止 Mixin 应用。该参数通用于 `@Overwrite`、`@Inject`、`@Redirect`、`@ModifyArg`、`@ModifyArgs`、`@ModifyVariable`、`@ModifyConstant` 以及内置 MixinExtras 注入器。
+`constraints` 用于在 Mixin 应用时检查环境 Token 值是否满足指定范围；不满足时抛出 `ConstraintViolationException` 并阻止该 Mixin 应用。该参数通用于 `@Overwrite`、`@Inject`、`@Redirect`、`@ModifyArg`、`@ModifyArgs`、`@ModifyVariable`、`@ModifyConstant` 以及内置 MixinExtras 注入器。
 
 ### 约束表达式语法
 
@@ -2350,7 +2350,7 @@ private Object getFieldValue(SomeClass owner) {
 
 ### 内置全局 Token
 
-CopperLoader 通过内置的 `MixinTokenProvider` 直接提供以下运行时约束 token，开箱即用：
+CopperLoader 通过内置的 `MixinTokenProvider` 提供以下全局约束 Token：
 
 | Token | 含义 | 示例值 |
 |-------|------|--------|
@@ -2449,7 +2449,7 @@ ConstraintViolationException: Token 'JAVA' has a value (8)
 which is less than the minimum value 16 in ...
 ```
 
-Mixin 应用失败，对应被保护的代码不会注入。这确保了"这个 Mixin 只在特定条件下启用"的安全检查。
+触发上述异常后，对应的 Mixin 不会应用。
 
 ---
 

@@ -5,9 +5,9 @@ description: 命令行启动加载器时常见报错的对照表与解决办法�
 
 import { Steps } from '@astrojs/starlight/components';
 
-本页汇总**直接运行加载器 Jar**（见[加载器命令行](/zh/developers/cli/)）时最常见的报错与解决办法。所有错误都会打印在**启动控制台**中，排查时请先完整查看日志输出。
+本页列出直接运行加载器 Jar（见[加载器命令行](/zh/developers/cli/)）时的常见报错与处理方法。所有错误均会输出到启动控制台及数据目录下的 `last_log.txt`。
 
-用启动器时不会看到这些报错：启动器负责挑 Java、准备运行环境，出问题的表现与处理方式见[使用桌面版](/zh/players/desktop/#启动失败--崩溃)与[使用移动版](/zh/players/mobile/#常见问题)。
+使用启动器遇到的问题见[使用桌面版 · 启动失败 / 崩溃](/zh/players/desktop/#启动失败--崩溃)和[使用移动版 · 常见问题](/zh/players/mobile/#常见问题)。
 
 ## Java 版本问题
 
@@ -17,15 +17,7 @@ import { Steps } from '@astrojs/starlight/components';
 java.lang.UnsupportedClassVersionError: ... has been compiled by a more recent version of the Java Runtime
 ```
 
-**原因**：当前 Java 版本低于 17。加载器与 Mixin 的类文件都按 Java 17 编译，更低的 JVM 认不出来。
-
-**解决**：换用 17 到 27 之间的 JDK，并确保命令行中的 `java` 指向它：
-
-```bash
-java -version   # 确认主版本号在 17–27 之间
-```
-
-17 是 Copper 的 Mixin 引擎的下限。游戏本身的要求会更高：**Mindustry v9 起要求 Java 25**。换成 v9 的游戏 Jar 之后，这里要挑的就是 25–27 之间的 JDK，用更低的版本启动同样会抛出这个错误。
+当前 Java 版本低于要求。加载器与 Mixin 要求 Java 17–27；Mindustry v9 起要求 Java 25。切换至对应范围的 JDK，并确认命令行中的 `java -version` 指向正确版本。
 
 ### `Unsupported class file major version`
 
@@ -33,15 +25,11 @@ java -version   # 确认主版本号在 17–27 之间
 Error loading class: java/lang/Object (java.lang.IllegalArgumentException: Unsupported class file major version 72)
 ```
 
-**原因**：当前 Java 版本**高于**加载器支持的上限（17–27）。Mixin 解析标准库类时读的是**运行中 JRE 的 modules**，字节码版本随本机 JDK 走；加载器内置的 ASM 只认到类文件主版本 71（Java 27），在更新的 JDK 上就会在这个版本号上卡住。
-
-**解决**：换回 27 及以下的 JDK。上限、ASM 与支持范围的关系见[与 Minecraft Mixin 的差异 · Java 版本支持扩展](/zh/developers/mixin/copper-differences/#java-版本支持扩展)。
+当前 Java 版本高于加载器上限（Java 27）。Mixin 解析标准库类时会读取当前 JRE 的 modules，而内置 ASM 最高支持主版本 71（Java 27）。换回 JDK 27 及以下即可，详见[与 Minecraft Mixin 的差异 · Java 版本支持扩展](/zh/developers/mixin/copper-differences/#java-版本支持扩展)。
 
 ### `Unable to load library` / 找不到 Java
 
-**原因**：Java 未安装或未加入 `PATH`。
-
-**解决**：重新安装 Java，或使用完整路径调用，例如：
+Java 未安装或未加入 `PATH`。安装 JDK 或使用完整路径执行：
 
 ```bash
 /usr/lib/jvm/java-17-openjdk-amd64/bin/java -jar CopperLoader.jar -G mindustry.jar
@@ -51,210 +39,117 @@ Error loading class: java/lang/Object (java.lang.IllegalArgumentException: Unsup
 
 ### `no game jar provided`
 
-**原因**：没有通过 `-G` 参数指定游戏 Jar。
-
-**解决**：
-
-```bash
-java -jar CopperLoader.jar -G mindustry.jar
-```
+未通过 `-G` 指定游戏 Jar，补上 `-G mindustry.jar`。
 
 ### `failed to read game`
 
-**原因**：游戏 Jar 不是有效的 Mindustry Jar（缺少 `version.properties`），或文件损坏。
-
-**解决**：重新下载官方 Mindustry 桌面版 Jar。
+游戏 Jar 缺少 `version.properties` 或文件已损坏，请重新下载官方 Mindustry 桌面版 Jar。
 
 ### `failed to read loader version`
 
-**原因**：加载器 Jar 不完整或不是正式的 Copper 发布包。
-
-**解决**：从 [Release](https://github.com/MDTCopper/loader/releases) 重新下载。
+加载器 Jar 不完整或非官方发布包，请从 [MDTCopper/loader Release](https://github.com/MDTCopper/loader/releases) 重新下载。
 
 ### `core mod is not found`
 
-**原因**：`<数据目录>/copper/mods/copper-core.jar` 缺失（被删除或从未成功释放）。
-
-**解决**：删除整个 `<数据目录>/copper/mods/` 下的残留文件后重新启动，让加载器重新释放核心模组。
+`<数据目录>/copper/mods/copper-core.jar` 缺失。清理残留后重新启动，加载器会自动重新释放核心模组。
 
 ## 模组加载失败
 
-### failed to read mod
+### `failed to read mod: <文件>`
 
-完整错误：`failed to read mod: <文件>`
+Jar 缺少 `copper.mod.json` / `copper.mod.hjson`，或格式版本不受支持。确认该文件为 Copper 模组，或联系作者更新。
 
-**原因**：模组 Jar 缺少元数据文件（`copper.mod.json` 或 `copper.mod.hjson`），或元数据格式错误、版本号不受支持。
+### `failed to load mod meta: <文件>`
 
-**解决**：确认这是针对 Copper 的模组；联系模组作者更新。
+元数据存在 JSON/HJSON 语法错误或缺少必填字段，参照[模组元数据](/zh/developers/mod-meta/)检查修正。
 
-### failed to load mod meta
+### `found duplicated mod: <id>`
 
-完整错误：`failed to load mod meta: <文件>`
+存在两个声明了相同 `id` 的模组文件，删除重复项只保留一份。
 
-**原因**：元数据文件内容解析失败（例如 JSON 语法错误、必填字段缺失）。
+### 模组未出现在日志中（非 Java 模组）
 
-**解决**：检查文件是否为有效的 JSON/HJSON，必填字段是否齐全（见[模组元数据](/zh/developers/mod-meta/)）。如非玩家能解决的问题，联系模组作者。
-
-### found duplicated mod
-
-完整错误：`found duplicated mod: <id>`
-
-**原因**：两个模组文件声明了相同的模组 id。
-
-**解决**：删除重复的模组文件，只保留一个。
-
-### 模组没有出现在日志里（非 Java 模组）
-
-**原因**：Copper 只收录带 Java 主类的模组。Copper 模组的元数据本来就要求 `main`，因此这种情况只会出现在**原版 Mindustry 模组**上：`mod.json` 未声明 `main`，或 `main` 指向的 `.class` 在 Jar 内不存在（这条约束见[类隔离机制](/zh/developers/class-visibility/)）。
-
-**解决**：纯脚本模组的脚本仍由游戏自身加载，不会因为没被 Copper 收录而失效；如果该模组本应以 Java 模组形式加载，请检查它的 `main` 字段与 Jar 内容是否一致，并联系模组作者。
+Copper 只为带 Java 主类的模组创建容器。如果原版 Mindustry 模组的 `mod.json` 未声明 `main` 或主类不在 Jar 内（如纯脚本模组），它不会被计入 `Found N mods.`，但脚本仍由游戏正常加载。如果该模组本应是 Java 模组，检查 `main` 与 Jar 内容是否一致。
 
 ## 依赖与冲突错误
 
-这些错误说明当前安装的模组集合不满足某模组的依赖/冲突声明。错误信息中的 `A : B` 表示「模组 A 与模组 B（或版本）之间的关系」。
+错误信息中的 `A : B` 表示模组 A 与目标 B（或版本）之间的关系。
 
-### failed to find dependency
+### `failed to find dependency for A : B`
 
-完整错误：`failed to find dependency for A : B`
+模组 A 依赖的模组 B 未安装。安装 B（位于 `copper/mods/` 或 `mods/` 均可）。
 
-**原因**：模组 A 声明依赖模组 B，但 B 未安装。
+### `dependency is not supported by A : B x.y.z`
 
-**解决**：安装 B。注意 B 可能存放在 `copper/mods/` 或 `mods/` 任意一个文件夹中。
+模组 B 已安装，但版本 `x.y.z` 不满足 A 的要求。将 B 更换为符合范围的版本。
 
-### dependency is not supported
+### `mod is conflict with A : B x.y.z`
 
-完整错误：`dependency is not supported by A : B x.y.z`
+模组 A 与已安装的模组 B 声明了显式冲突，移除其中之一。
 
-**原因**：依赖模组 B 已安装，但版本 `x.y.z` 不满足 A 的要求。
+### `game version is rejected by A : <版本号>`
 
-**解决**：将 B 升级/降级到 A 要求的版本范围。
+当前游戏版本不满足模组 A 的要求。如果 A 是 `copper:core`，说明游戏版本低于加载器下限（正式版 146+、BE 24369+，见[加载器支持的游戏版本](/zh/developers/versions/#加载器支持的游戏版本)）。更换匹配的游戏 Jar，版本规则见[游戏版本与游戏版本过滤器](/zh/developers/versions/#游戏版本与游戏版本过滤器)。
 
-### mod is conflict with
+### `loader version is rejected by A : <版本号>`
 
-完整错误：`mod is conflict with A : B x.y.z`
-
-**原因**：已安装的模组 B 与模组 A 声明了显式冲突。
-
-**解决**：移除 B 或 A 中的其中一个。
-
-### game version is rejected
-
-完整错误：`game version is rejected by A : 版本号`
-
-**原因**：模组 A 要求的游戏版本范围与当前游戏 Jar 不匹配。报错里的 `A` 是 `copper:core` 时，说明游戏版本低于加载器支持的下限——官方发行版 146 及以上、BE 构建号 24369 及以上（见[版本、依赖与冲突 · 加载器支持的游戏版本](/zh/developers/versions/#加载器支持的游戏版本)）。
-
-**解决**：更换游戏 Jar（正式版/BE 版本变化会影响此判断），或联系模组作者确认支持的版本。游戏版本号的构成见[版本、依赖与冲突 · 游戏版本号是如何生成的](/zh/developers/versions/#游戏版本号是如何生成的)。
-
-### loader version is rejected
-
-完整错误：`loader version is rejected by A : 版本号`
-
-**原因**：模组 A 要求的加载器版本与当前加载器不匹配。
-
-**解决**：升级加载器到最新版本。
+当前加载器版本不满足模组 A 的要求，升级加载器即可。
 
 ### `one or more rings were found in mod dependency path`
 
-**原因**：模组之间存在循环依赖。
-
-**解决**：移除相关模组之一，并联系模组作者修复。
+模组间存在循环依赖，移除相关模组之一并联系作者修复。
 
 ## 元数据、扩展包与语言适配器错误
 
 ### `invalid custom metadata namespace`
 
-**原因**：`copper.mod.json` 中 `custom` 的某个命名空间键不是合法的 Copper 模组 ID（必须是 `作者:模组名` 格式，且不能使用保留前缀 `mindustry:` / `loader:`）。
-
-**解决**：改用合法的 `作者:模组名` 命名空间，详见[模组元数据 · custom](/zh/developers/mod-meta/#custom)。
+`copper.mod.json` 中 `custom` 的某个顶层键不是合法的 `作者:模组名` 格式，或使用了 `mindustry:` / `loader:` 保留前缀，见[模组元数据 · custom](/zh/developers/mod-meta/#custom)。
 
 ### `invalid extension package in mod`
 
-**原因**：`copper.mod.json` 中 `extensions` 的某一项为空、包含空白字符，或包含了 `/` 或通配符 `*`。
-
-**解决**：改为精确包名（如 `"example.examplemod.ext"`），子包会自动包含在内，详见[扩展包](/zh/developers/extensions/)。
+`extensions` 中包含空串、空白字符、`/` 或 `*`。改为精确包名（如 `"example.examplemod.ext"`），详见[扩展包](/zh/developers/extensions/)。
 
 ### 语言适配器报错
 
-常见报错包括：
+- `cannot override reserved language adapter 'default'`：试图覆盖内置 `default` 适配器。
+- `duplicate language adapter '...'`：多个模组注册了同名语言适配器。
+- `unknown language adapter for main class: ...`：`main` 引用了未注册的适配器，通常是因为缺少对应的语言库前置模组。
 
-- `cannot override reserved language adapter 'default'`：试图覆盖内置的 `default` 适配器名称；
-- `duplicate language adapter '...'`：两个已安装模组注册了同名的语言适配器；
-- `unknown language adapter for main class: ...`：模组在 `main` 中引用了未注册的语言适配器（通常是因为缺少对应的语言库前置模组）。
-
-**解决**：安装对应的语言库模组，或核对 `languageAdapters` 与 `main.adapter` 的名称拼写，详见[语言适配器](/zh/developers/language-adapters/)。
+详见[语言适配器](/zh/developers/language-adapters/)。
 
 ### `EntrypointException`
 
-**原因**：调用某个 `entrypoints` 时，对应入口点类找不到、类型不匹配、缺少无参构造器，或初始化方法抛出异常。
-
-**解决**：查看堆栈中的具体原因，核对 `entrypoints` 的类名、`::` 成员引用及自定义 `adapter` 配置，详见[软依赖实践](/zh/developers/optional-dependencies/)。
+查询或调用某个 `entrypoints` 时发生错误（类不存在、类型不匹配、缺少无参构造器或初始化抛出异常）。根据异常堆栈核对 `entrypoints` 的类名、`::` 成员引用与 `adapter` 配置，详见[软依赖实践](/zh/developers/optional-dependencies/)。
 
 ## Mixin 相关错误
 
 ### `one or more rings were found in mod mixin path`
 
-**原因**：模组之间的 Mixin 目标关系形成了环（例如模组 A 注入 B，B 又注入 A）。
-
-**解决**：移除相关模组之一，或调整 Mixin 注入方向打破循环。
+模组间的 Mixin 目标关系形成循环（如 A 注入 B 且 B 注入 A），移除其中之一或调整注入方向。
 
 ### 插件或 Token Provider 报 `ClassNotFoundException` / `NoClassDefFoundError`
 
-**原因**：
+- `ClassNotFoundException`：`options.mixin.plugin`、`tokenProviders` 或自定义 `InjectionPoint` 所在包未声明在 `copper.mod.json` 的 `extensions` 中。
+- `NoClassDefFoundError`：扩展类引用了 `mindustry.*`、`arc.*` 或普通非扩展类。`ExtensionClassLoader` 不加载非扩展类，请仅使用 JDK、`copper.loader.Loader`、Mixin 和 ASM API，详见[扩展包](/zh/developers/extensions/)。
 
-- **`ClassNotFoundException`**：`options.mixin.plugin`、`tokenProviders` 或自定义 `InjectionPoint` 所在的包未声明到 `copper.mod.json` 的 `extensions` 中；
-- **`NoClassDefFoundError`**：扩展类运行在隔离的 `ExtensionClassLoader` 中，但代码里引用了游戏类（`mindustry.*`）、Arc 类或本模组的普通非扩展类。
+### `failed to find mixin config in copper assets of mod A : <路径>`
 
-**解决**：将扩展类放入独立子包并声明到 `extensions`，且仅使用 JDK、`copper.loader.Loader`、Mixin 与 ASM API，详见[扩展包](/zh/developers/extensions/)。
-
-### failed to find mixin config
-
-完整错误：`failed to find mixin config in copper assets of mod A : <路径>`
-
-**原因**：模组 A 声明了 Mixin 配置，但 Jar 内缺少对应的配置文件（应位于 `assets/copper/<路径>`）。
-
-**解决**：重新安装完整版本的模组 Jar；仍失败则联系模组作者。
+模组 Jar 内缺少声明的 Mixin 配置文件（应位于 `assets/copper/<路径>`），重新下载完整包或联系模组作者。
 
 ### Mixin 注入失败
 
-**表现**：启动崩溃，日志中出现以 `mixin:` 为前缀的报错。
-
-**原因**：Mixin 注入目标与游戏版本不匹配（例如模组只支持特定游戏版本）。
-
-**解决**：
-
-<Steps>
-1. **收集 Mixin 日志。** 使用 `-d`（或 `--verbose`）启动：
-
-	```bash
-	java -jar CopperLoader.jar -G mindustry.jar -d
-	```
-
-2. **核对游戏版本。** 确认游戏版本在模组支持范围内。
-3. **反馈作者。** 向模组作者反馈日志内容。
-</Steps>
+启动崩溃且日志中出现以 `mixin:` 开头的报错，通常是 Mixin 目标与当前游戏版本不匹配。使用 `-d` 或 `--verbose` 重新启动收集日志，核对游戏版本后向模组作者反馈。
 
 ## 其他问题
 
-### 需要更多日志
+### 收集诊断信息
 
-使用 `-d`（调试）或 `--verbose`（详细）参数启动，可以获得更多诊断信息：
-
-```bash
-java -jar CopperLoader.jar -G mindustry.jar -d
-```
-
-### Android 端的报错
-
-Android 端由启动器通过 android-bridge 拉起，报错与解决办法见[使用移动版 · 常见问题](/zh/players/mobile/#常见问题)；宿主接入与底层桥接报错另见 [android-bridge 平台 · 常见问题](/zh/developers/android-bridge/#常见问题)。
-
-### 问题仍未解决
-
-收集以下信息后，前往 [Issues](https://github.com/MDTCopper/loader/issues) 反馈：
+Android 端报错见[使用移动版 · 常见问题](/zh/players/mobile/#常见问题)和 [android-bridge 平台 · 常见问题](/zh/developers/android-bridge/#常见问题)。如果问题无法自行解决，请带上以下信息前往 [Issues](https://github.com/MDTCopper/loader/issues) 反馈：
 
 <Steps>
-1. 操作系统与 Java 版本（`java -version`）；
-2. 加载器版本（启动日志首行）；
-3. 游戏 Jar 来源与版本；
-4. 完整的启动日志（含错误堆栈）；
-5. 模组文件清单。
+1. 操作系统与 `java -version` 输出。
+2. 加载器版本（启动日志首行）。
+3. 游戏 Jar 来源与版本。
+4. 完整启动日志（含堆栈）。
+5. 已安装的模组列表。
 </Steps>

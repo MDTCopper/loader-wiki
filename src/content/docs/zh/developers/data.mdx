@@ -5,30 +5,28 @@ description: 配置文件、设置项、资源文件与多语言 bundle 的正�
 
 import { Aside, FileTree } from '@astrojs/starlight/components';
 
-本页介绍 Copper 模组如何读写数据文件、创建设置项、访问资源与做多语言本地化。
+本页介绍 Copper 模组的配置文件、设置项、游戏内设置页面、资源文件与多语言 bundle 用法。
 
 ## 配置文件
 
-主类继承自原版 `Mod`，直接使用 `getConfigFolder()` 与 `getConfig()`：
+主类继承自原版 `Mod`，可以直接调用 `getConfigFolder()` 与 `getConfig()`：
 
 ```java
 public class ExampleMod extends CopperMod {
     @Override
     public void init() {
-        // 配置文件夹
         Fi folder = getConfigFolder();
-        // config.json 文件句柄
         Fi config = getConfig();
         Log.info("config: " + config.file().getAbsolutePath());
     }
 }
 ```
 
-Copper 模组的配置文件夹位于 **`<数据目录>/copper/datas/<作者-模组名>/`**（与 `id` 对应，冒号换连字符），与原版模组不同（见[主类与生命周期 · 配置文件夹的差异](/zh/developers/main-class/#配置文件夹的差异)）。
+Copper 模组的配置目录位于 `<数据目录>/copper/datas/<作者-模组名>/`（`id` 中的冒号替换为连字符），与原版模组的路径不同，见[主类与生命周期 · 配置文件夹的差异](/zh/developers/main-class/#配置文件夹的差异)。
 
 ## 设置项
 
-推荐使用 `copper.core.Copper.createSettings()` 创建绑定到模组数据目录的 `Settings` 实例：
+使用 `copper.core.Copper.createSettings()` 创建绑定到模组数据目录的独立 `Settings` 实例：
 
 ```java
 import arc.Settings;
@@ -44,26 +42,17 @@ public class ExampleMod extends CopperMod {
 }
 ```
 
-- 设置文件位于模组数据目录（`<数据目录>/copper/datas/<作者-模组名>/`）；
-- 每个模组使用**独立的设置实例**，互不干扰；
-- **修改即保存**：`put()`、`remove()`、`clear()` 会立即把设置写回文件，不需要手动保存；
-- 底层使用 `CopperSettings`（`Settings` 子类）：它跳过了 Mindustry v146 中一次性的全局按键绑定重载，避免模组设置污染游戏全局按键数据。**你无需关心**，直接使用即可。
-
-<Aside type="note" title="为什么是独立实例？">
-	游戏自身和每个模组都用各自的 `Settings` 实例、各自的设置文件。这样模组的设置不会写进游戏的全局设置、也不会与其他模组互相覆盖，是加载器贯穿始终的隔离思路的一部分。附带的好处是：**自己的设置键不需要加模组名前缀**，直接写 `"myOption"` 即可，不会撞车。
-</Aside>
+- 设置文件保存在 `<数据目录>/copper/datas/<作者-模组名>/` 下，与游戏全局设置和其他模组完全隔离，因此设置键名不需要加模组前缀。
+- `put()`、`remove()`、`clear()` 会立即落盘，无需手动调用保存。
+- 内部实现为 `CopperSettings`（`Settings` 子类），绕过了 Mindustry v146 的全局按键绑定重载逻辑，不会影响游戏按键配置。
 
 ## 游戏内设置页面
 
-模组的设置项可以直接显示在游戏的设置菜单里，不需要自己写弹窗。
-
-<Aside type="note" title="入口统一在「模组设置」">
-	Copper 会接管游戏设置菜单的构建：由模组创建的分类**不会**各自成为菜单里的一个顶层按钮，而是统一收进菜单顶部的 **「模组设置」** 页面——按模组分组、按模组名排序，并提供一个按模组名过滤的搜索框；无法识别归属的分类归入「未知模组」。玩家看到的入口固定是「设置 → 模组设置」。
-</Aside>
+Copper 会接管游戏设置菜单的构建。模组注册的设置分类不会作为顶层按钮散落在设置菜单中，而是统一收进菜单顶部的「模组设置」页面，按模组分组排序并支持按模组名搜索。
 
 ### 创建分类
 
-用原版 API 注册分类即可，Copper 会自动识别它属于哪个模组：
+使用原版 `Vars.ui.settings.addCategory` 注册即可，Copper 会根据创建分类的类加载器自动识别归属（无法识别归属的分类归入「未知模组」）：
 
 ```java
 import arc.*;
@@ -94,23 +83,22 @@ public class ExampleMod extends CopperMod {
 }
 ```
 
-- 分类名用**自己的 bundle** 取本地化文本（`bundles.get("settings.category")`）。Copper 模组的 bundle 是独立实例、没有注册进游戏，因此这里不能像原版那样写 `@键名`，要自己把文本取出来；
-- 用 `CopperSettingsTable` 取代原版的 `SettingsTable`：原版表格的读写走游戏的全局 `Settings`，而 `CopperSettingsTable` 绑定到你传入的 `Settings` 实例与 bundle（见上文）；
-- 把它 `add` 进传入的 `t` 即可——`t` 是游戏自己创建的普通表格，只作为容器使用。
+- 分类名需通过自己的 `I18NBundle` 读取（如 `bundles.get("settings.category")`），不要像原版那样传 `@键名`，因为独立 bundle 未注册进游戏全局 bundle。
+- 使用 `CopperSettingsTable` 替代原版 `SettingsTable`，以便将读写绑定到模组自己的 `Settings` 与 bundle，再把 `st` 添加进回调提供的容器表 `t`。
 
 ### 设置项与文案
 
-`CopperSettingsTable` 提供与原版一致的一组方法：
+`CopperSettingsTable` 的方法签名与原版 `SettingsTable` 一致：
 
 | 方法 | 说明 |
 | ---- | ---- |
-| `checkPref(name, def)` / `checkPref(name, def, changed)` | 勾选项，可选变更回调 |
-| `sliderPref(name, def, min, max, format)` / `sliderPref(name, def, min, max, step, format)` | 滑条，`format` 把数值转成显示文本 |
+| `checkPref(name, def)` / `checkPref(name, def, changed)` | 复选框，可选变更回调 |
+| `sliderPref(name, def, min, max, format)` / `sliderPref(name, def, min, max, step, format)` | 滑条，`format` 用于格式化显示文本 |
 | `textPref(name, def)` / `textPref(name, def, changed)` | 单行文本 |
 | `areaTextPref(name, def)` / `areaTextPref(name, def, changed)` | 多行文本 |
-| `pref(Setting)` | 自定义条目：继承 `CopperSettingsTable.Setting` 并实现 `add(table)` |
+| `pref(Setting)` | 自定义条目，继承 `CopperSettingsTable.Setting` 并实现 `add(table)` |
 
-条目的标题与说明同样从你传入的 bundle 读取，键的约定与原版一致：
+条目标题和说明从传入的 bundle 读取，键名规则与原版相同：
 
 ```properties
 settings.category = 示例模组
@@ -120,26 +108,20 @@ setting.myOption.description = 鼠标悬停时显示的说明。
 setting.myNumber.name = 数值
 ```
 
-- `setting.<键名>.name`：条目标题；Windows 上若存在 `setting.<键名>.name.windows` 则优先使用（与原版一致）；
-- `setting.<键名>.description`：可选，鼠标悬停提示；
-- 表格底部会自动附带一个 **Reset to Defaults** 按钮，点击后删除该表格所有条目的值、恢复默认。
-
-<Aside type="tip" title="分类归属是怎么判定的">
-	Copper 通过创建分类的**容器类加载器**反查模组，因此只要分类的 builder 写在你自己的模组里，归属就是确定的。既不属于任何容器、也无法从调用栈推断出归属的分类，会被放进「未知模组」分组。
-</Aside>
+`setting.<键名>.name` 为条目标题（Windows 上优先匹配 `setting.<键名>.name.windows`），`setting.<键名>.description` 为可选的悬停说明。表格底部会自动附带 Reset to Defaults 按钮，用于清除该表格内所有条目的值。
 
 ## 资源文件
 
-### 两种资源位置
+### 资源目录划分
 
-模组 Jar 内的 `assets/` 目录会被挂载为**原版 `LoadedMod` 的资源根**，也就是说，游戏按原版方式加载的资源都从这里找。而 Copper 自己使用的资源约定放在 `assets/copper/` 下，两者互不干扰：
+模组 Jar 内的 `assets/` 目录会挂载为原版 `LoadedMod` 的资源根，Copper 自己的资源约定放在 `assets/copper/` 下：
 
 | 位置 | 用途 |
 | ---- | ---- |
-| `assets/` | 原版模组资源：`bundles/`、`sprites/`、`content/`、`maps/` 等，由游戏按原版规则加载 |
-| `assets/copper/` | Copper 侧资源：例如 Mixin 配置 `assets/copper/mixins/`、Copper bundle `assets/copper/bundles/`，由加载器按 Copper 约定读取 |
+| `assets/` | 原版资源：`bundles/`、`sprites/`、`content/`、`maps/` 等，由游戏按原版规则加载 |
+| `assets/copper/` | Copper 资源：如 `assets/copper/mixins/`、`assets/copper/bundles/`，由加载器按约定读取 |
 
-构建时由 `resources.srcDirs = ["res"]` 把 `res/` 目录内容打进 Jar，因此源目录布局为 `res/assets/...`。
+源码目录通过 `resources.srcDirs = ["res"]` 打包进 Jar，因此对应源路径为 `res/assets/...`。
 
 ### 访问方式
 
@@ -155,16 +137,13 @@ Fi file = Copper.getModAsset(ExampleMod.class, "foo/bar.png");
 Fi root = Copper.getModRoot(ExampleMod.class);
 ```
 
-- 模组目录内**非 assets** 的文件用 `Copper.getModFile(clazz, path)` 访问；
-- 图片等资源按原版规则注册到 Atlas（sprite 名前缀为 `copper-<作者-模组名>-`，与游戏内注册的模组名一致；命名细节与例外见[命名与映射 · 贴图文件名](/zh/developers/naming/#贴图文件名)）。
-
-<Aside type="note" title="Jar 与目录形态都能工作">
-	`Copper.getModAssetFolder()` 返回的 `Fi` 在 Jar 与目录两种形态下都能工作（Jar 内部自动走 `ZipFi`），无需区分。
-</Aside>
+- `Copper.getModAssetFolder()` 返回的 `Fi` 在 Jar（内部自动使用 `ZipFi`）和目录两种形态下均可直接使用。
+- 访问 `assets/` 之外的文件可使用 `Copper.getModFile(clazz, path)`。
+- 贴图按原版规则注册到 Atlas，sprite 名前缀为 `copper-<作者-模组名>-`，详见[命名与映射 · 贴图文件名](/zh/developers/naming/#贴图文件名)。
 
 ## 多语言本地化
 
-Copper 提供与 `arc` 的 `I18NBundle` 结合的工具方法。约定资源布局（Copper 自己的 bundle，位于 `assets/copper/bundles/`）：
+Copper 独立 bundle 约定放在 `assets/copper/bundles/`：
 
 <FileTree>
 - res/
@@ -190,18 +169,15 @@ public class ExampleMod extends CopperMod {
 }
 ```
 
-- `Copper.createBundle(clazz)` 从 `assets/copper/bundles/bundle` 读取，并按系统语言自动选择语言文件；
-- 建议把 bundle 存为**静态字段**，在主类构造器中创建。
+`Copper.createBundle(clazz)` 从 `assets/copper/bundles/bundle` 读取并按系统语言匹配文件，建议在主类构造器中创建并存为静态字段。独立 bundle 不会与游戏或其他模组冲突，键名无需加模组前缀。
 
-<Aside type="note" title="为什么不用游戏的全局 bundle？">
-	与设置项同理：模组拥有**自己独立的 bundle 实例**，不会与游戏自带的翻译、其他模组的翻译互相污染；而且自己的 bundle 里**不需要给键加模组名前缀**，直接写 `mod.name`、`subtitle` 这样的键即可。
-
-	但这只适用于**你自己显示**的文本。凡是**游戏自己要显示**的内容——注册的方块 / 物品 / 单位等内容的名称、描述、详情、致谢——游戏一律从**全局 bundle** 取，因此这些键仍然必须注册进游戏原本的 bundle：把它们写在 **`assets/bundles/bundle_<语言>.properties`** 里（游戏会把模组 `bundles/` 下的 `bundle*.properties` 合并进全局 bundle），键则按 `<类型>.<内容名>.name` 拼写。内容名与键的完整算法见[命名与映射](/zh/developers/naming/#内容名与-bundle-键)。
+<Aside type="note" title="游戏内容翻译仍需写在 assets/bundles/">
+	独立 bundle 仅适用于模组自己显示的文本（如设置页面、自定义 UI）。方块、物品、单位等由游戏负责渲染名称和描述的内容，游戏仍从全局 bundle 读取，需要写在 `assets/bundles/bundle_<语言>.properties` 中，键格式为 `<类型>.<内容名>.name`。详见[命名与映射 · 内容名与 bundle 键](/zh/developers/naming/#内容名与-bundle-键)。
 </Aside>
 
 ### 翻译模组元数据
 
-`Copper.translateModMeta(clazz, bundle)` 会用 bundle 翻译模组的 `name`、`author`、`description`、`subtitle`，并同步到原版模组注册表：
+`Copper.translateModMeta(clazz, bundle)` 会使用独立 bundle 翻译模组的 `name`、`author`、`description` 和 `subtitle`，并同步到原版模组注册表：
 
 ```java
 public class ExampleMod extends CopperMod {
@@ -214,7 +190,7 @@ public class ExampleMod extends CopperMod {
 }
 ```
 
-bundle 中约定使用的键：
+对应的 bundle 键名如下：
 
 ```properties
 mod.name = Example Mod
@@ -228,9 +204,9 @@ subtitle = My Subtitle
 | 用途 | 路径 |
 | ---- | ---- |
 | 加载器数据目录 | `<数据目录>/copper` |
-| Copper 模组文件夹 | `<数据目录>/copper/mods` |
-| Copper 模组数据目录 | `<数据目录>/copper/datas` |
+| Copper 模组目录 | `<数据目录>/copper/mods` |
+| Copper 模组数据总目录 | `<数据目录>/copper/datas` |
 | 单个模组的配置/设置目录 | `<数据目录>/copper/datas/<作者-模组名>` |
-| 原生库（自动解压） | `<数据目录>/copper/lib` |
+| 原生库目录（自动解压） | `<数据目录>/copper/lib` |
 
-`copper.core.Copper` 提供对应访问方法（见[主类与生命周期 · 模组上下文工具类](/zh/developers/main-class/#模组上下文工具类)）。
+`copper.core.Copper` 中提供了对应的路径获取方法，见[主类与生命周期 · 模组上下文工具类](/zh/developers/main-class/#模组上下文工具类)。

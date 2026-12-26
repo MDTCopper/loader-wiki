@@ -3,82 +3,65 @@ title: 开发者指南总览
 description: Copper 模组开发指南的阅读顺序与内容地图。
 ---
 
-import { Aside } from '@astrojs/starlight/components';
-
-本部分面向**模组作者**，介绍如何为 Copper 编写模组。
+本部分面向模组作者，介绍如何基于 Copper 开发 Mindustry 模组。
 
 ## 阅读前提
 
-本指南**假定你已经具备 Mindustry 官方模组开发的基础**，包括：
+文档默认你已了解 Mindustry 原版 Java 模组开发（`Mod` 子类、`mod.hjson`、`loadContent()`、内容定义）和 Gradle 基本用法。如果还不熟悉这些内容，建议先阅读 [Mindustry 官方模组文档](https://mindustrygame.github.io/wiki/modding/1-modding/) 和 [MindustryJavaModTemplate](https://github.com/Anuken/MindustryJavaModTemplate)。
 
-- 知道如何编写一个普通的 Mindustry Java 模组（`Mod` 子类、`mod.hjson`、`loadContent()`、content 定义等）；
-- 会使用 Gradle 构建模组 Jar。
+文档不要求提前掌握 Mixin，[Mixin 入门教程](/zh/developers/mixin/intro/)会从基础概念开始介绍。
 
-如果你还没有这些基础，请先学习 [Mindustry 官方模组文档](https://mindustrygame.github.io/wiki/modding/1-modding/) 与 [MindustryJavaModTemplate](https://github.com/Anuken/MindustryJavaModTemplate)。本指南不再重复讲解原版内容，只聚焦 Copper 的**不同点与新特性**。
+## 阅读顺序
 
-<Aside type="tip" title="不要求 Mixin 基础">
-	与"必须会 Mixin"的假设相反，本指南会从零开始讲解 Mixin。如果你从未接触过 Mixin，请务必阅读 [Mixin 入门教程](/zh/developers/mixin/intro/)。
-</Aside>
+### 起步与元数据
 
-## 建议阅读顺序
-
-Copper 的模组模型由四层组成，请按顺序阅读：
-
-### 元数据
-
-- **[快速开始](/zh/developers/getting-started/)**：从官方模板起一个项目，构建、安装并在 IDEA 里调试。先把一个最小模组跑起来。
-- **[Smelter 构建插件](/zh/developers/smelter/)**：`io.github.mdtcopper.smelter` Gradle 插件完整参考，涵盖 DSL 配置、编译期 `access` 与 Mixin 接口自动注入、`validateCopperMod` 与 `runClient` / `runServer` 任务及全局缓存。
-- **[模组元数据](/zh/developers/mod-meta/)**：`copper.mod.json` / `copper.mod.hjson` 的完整语法。它与原版 `mod.hjson` 差异很大，**必读**。
+- [快速开始](/zh/developers/getting-started/)：使用官方模板创建、构建并调试第一个模组。
+- [Smelter 构建插件](/zh/developers/smelter/)：`io.github.mdtcopper.smelter` 的配置选项、编译期变换、内置任务与缓存机制。
+- [模组元数据](/zh/developers/mod-meta/)：`copper.mod.json` / `copper.mod.hjson` 的字段说明（与原版 `mod.hjson` 格式不同）。
 
 ### 主类与运行
 
-- **[主类与生命周期](/zh/developers/main-class/)**：`CopperMod` 继承自原版 `Mod`，只做行为扩展。了解主类写法、静态 `bootstrap()` 与实例生命周期。
-- **[命名与映射](/zh/developers/naming/)**：模组 `id` 在原版模组系统里的名字，以及内容名、bundle 键与贴图文件名的对应关系。
-- **[数据、设置与本地化](/zh/developers/data/)**：配置文件、设置项、游戏内设置页面与多语言 bundle 的正确用法。
+- [主类与生命周期](/zh/developers/main-class/)：`CopperMod` 写法、静态 `bootstrap()` 以及实例生命周期。
+- [命名与映射](/zh/developers/naming/)：模组 `id` 与原版模组名、内容名、bundle 键及贴图文件名的映射规则。
+- [数据、设置与本地化](/zh/developers/data/)：配置文件、模组设置页面与多语言 bundle 用法。
 
-### 依赖与可见性
+### 依赖与隔离
 
-- **[版本、依赖与冲突](/zh/developers/versions/)**：Copper 强化了版本控制：SemVer 表达式过滤器、字符串版本回退、显式冲突。**必读**。
-- **[类隔离机制](/zh/developers/class-visibility/)**：Copper 的容器与类加载模型，以及 `exports` / `imports` 规则如何控制类可见性。
-- **[扩展包](/zh/developers/extensions/)**：使用 `extensions` 与 `ExtensionClassLoader` 隔离 Mixin 插件、`IEnvironmentTokenProvider` 等变换期扩展类。
-- **[软依赖实践](/zh/developers/optional-dependencies/)**：如何用 `custom`、`entrypoints`、`conflicts` 与条件 Mixin 实现安全的可选依赖与跨模组集成。
-- **[语言适配器](/zh/developers/language-adapters/)**：通过 `LanguageAdapter` 与语言库前置模组支持 Kotlin 等其他 JVM 语言。
+- [版本、依赖与冲突](/zh/developers/versions/)：SemVer 版本过滤表达式、字符串回退与显式冲突声明。
+- [类隔离机制](/zh/developers/class-visibility/)：容器模型及 `exports` / `imports` 可见性规则。
+- [扩展包](/zh/developers/extensions/)：通过 `extensions` 和 `ExtensionClassLoader` 隔离 Mixin 插件、Token Provider 等变换期类。
+- [软依赖实践](/zh/developers/optional-dependencies/)：结合 `custom`、`entrypoints`、`conflicts` 和条件 Mixin 实现可选集成。
+- [语言适配器](/zh/developers/language-adapters/)：使用 `LanguageAdapter` 支持 Kotlin 等其他 JVM 语言。
 
 ### Mixin
 
-- **[Mixin 概述](/zh/developers/mixin/)**：Mixin 是什么、Copper 的 Mixin 体系长什么样。
-- **[Mixin 入门教程](/zh/developers/mixin/intro/)**：从零开始的教程，使用 Mindustry 实例讲解。
-- **[配置 JSON 详解](/zh/developers/mixin/config/)**：Copper 版 Mixin 配置的语法（与原版不同）。
-- **[与 Minecraft Mixin 的差异](/zh/developers/mixin/copper-differences/)**：本项目使用的修改版 Mixin 有哪些变化，哪些功能被裁剪。
-- **[Mixin 示例](/zh/developers/mixin/examples/)** 与 **[注解参考手册](/zh/developers/mixin/reference/)**：熟练者的速查手册。
+- [Mixin 概述](/zh/developers/mixin/)：Copper Mixin 体系概览。
+- [Mixin 入门教程](/zh/developers/mixin/intro/)：结合 Mindustry 代码的入门指南。
+- [配置 JSON 详解](/zh/developers/mixin/config/)：Copper 的 V1 Mixin 配置格式。
+- [与 Minecraft Mixin 的差异](/zh/developers/mixin/copper-differences/)：修改版 Mixin 的裁剪项、默认值调整与扩展特性。
+- [Mixin 示例](/zh/developers/mixin/examples/) 与 [注解参考手册](/zh/developers/mixin/reference/)：常用写法与注解速查。
 
-### 扩展专题
+### 其他专题
 
-- **[网络数据包](/zh/developers/networking/)**：突破 Mindustry 256 个数据包上限的自定义网络数据包。
+- [网络数据包](/zh/developers/networking/)：突破原版 256 个数据包上限的自定义网络数据包。
+- [加载器命令行](/zh/developers/cli/)：直接运行桌面版加载器 Jar 的参数说明。
+- [启动报错](/zh/developers/startup-errors/)：常见启动错误的排查对照。
+- [android-bridge 平台](/zh/developers/android-bridge/)：Android 上以真 JVM 运行桌面版加载器与游戏的架构说明。
+- [收录到模组浏览器](/zh/developers/browser-listing/)：模组浏览器的收录条件与发布规范。
 
-### 运行与平台
-
-- **[加载器命令行](/zh/developers/cli/)**：直接运行桌面版加载器 Jar 的启动方式与完整参数参考。
-- **[启动报错](/zh/developers/startup-errors/)**：命令行启动时的报错对照与解决办法。
-- **[android-bridge 平台](/zh/developers/android-bridge/)**：Android 端的实现方式：在设备上起一个真 JVM 直接跑桌面版加载器与游戏，以及放弃 ART 路线的原因。
-
-### 发布与分发
-
-- **[收录到模组浏览器](/zh/developers/browser-listing/)**：把模组收进模组浏览器的条件、release 的发布规范，以及发版前的自检清单。
-
-## 新特性速览
+## 特性速查
 
 | 特性 | 说明 | 参考 |
 | ---- | ---- | ---- |
-| 全新元数据格式 | `copper.mod.json` / `copper.mod.hjson`，声明式依赖/冲突/Mixin | [模组元数据](/zh/developers/mod-meta/) |
-| SemVer 版本过滤 | `^1.2.3`、`>=1.0.0 && <2.0.0` 等表达式 | [版本、依赖与冲突](/zh/developers/versions/) |
-| 显式冲突 | 声明与哪些模组冲突 | [版本、依赖与冲突](/zh/developers/versions/#冲突) |
-| 类隔离 | 每个模组一个容器，`exports`/`imports` 控制可见性 | [类隔离机制](/zh/developers/class-visibility/) |
-| 扩展包隔离 | `extensions` + `ExtensionClassLoader`，脱离 Mixin 管线加载插件与 Token Provider | [扩展包](/zh/developers/extensions/) |
-| 软依赖与入口点 | `custom` 命名空间元数据与 `entrypoints` 跨模组扩展点 | [软依赖实践](/zh/developers/optional-dependencies/) |
-| 语言适配器 | 通过 `LanguageAdapter` 支持 Kotlin 等其他 JVM 语言 | [语言适配器](/zh/developers/language-adapters/) |
-| 游戏内模组设置 | 模组设置统一收进「模组设置」页面，可绑定模组自己的设置文件 | [数据、设置与本地化](/zh/developers/data/#游戏内设置页面) |
-| Mixin 热修改 | 对游戏或模组字节码注入，内置 MixinExtras、`access` 拓宽与 `--mixin-audit` 审计 | [Mixin 概述](/zh/developers/mixin/) |
-| 扩展网络数据包 | 数据包上限 256 扩展到 65536 | [网络数据包](/zh/developers/networking/) |
-| Android 支持 | 通过 android-bridge 在设备上起一个真 JVM，直接运行桌面版加载器与游戏 | [android-bridge 平台](/zh/developers/android-bridge/) |
-| Smelter 构建插件 | `io.github.mdtcopper.smelter` 自动管理依赖、编译期 `access` 与 Mixin 接口注入、校验与运行调试 | [Smelter 构建插件](/zh/developers/smelter/) |
+| 模组元数据 | `copper.mod.json` / `copper.mod.hjson`，声明依赖、冲突与 Mixin | [模组元数据](/zh/developers/mod-meta/) |
+| SemVer 版本过滤 | 支持 `^1.2.3`、`>=1.0.0 && <2.0.0` 等范围表达式 | [版本、依赖与冲突](/zh/developers/versions/) |
+| 显式冲突 | 在元数据中声明不兼容的模组与版本范围 | [版本、依赖与冲突](/zh/developers/versions/#冲突) |
+| 类隔离 | 按模组划分容器，通过 `exports` / `imports` 控制可见性 | [类隔离机制](/zh/developers/class-visibility/) |
+| 扩展包隔离 | 通过 `extensions` 与 `ExtensionClassLoader` 在 Mixin 管线外加载插件类 | [扩展包](/zh/developers/extensions/) |
+| 软依赖与入口点 | `custom` 命名空间与 `entrypoints` 跨模组扩展点 | [软依赖实践](/zh/developers/optional-dependencies/) |
+| 语言适配器 | 通过 `LanguageAdapter` 接入 Kotlin 等 JVM 语言 | [语言适配器](/zh/developers/language-adapters/) |
+| 游戏内模组设置 | 统一收进「模组设置」页面，数据独立存储 | [数据、设置与本地化](/zh/developers/data/#游戏内设置页面) |
+| Mixin 注入 | 内置 MixinExtras、`access` 拓宽与 `--mixin-audit` 审计 | [Mixin 概述](/zh/developers/mixin/) |
+| 扩展网络数据包 | 数据包数量上限从 256 扩展到 65536 | [网络数据包](/zh/developers/networking/) |
+| Android 支持 | 通过 android-bridge 在 Android 上运行真 JVM 与桌面版加载器 | [android-bridge 平台](/zh/developers/android-bridge/) |
+| Smelter 插件 | 自动管理依赖、编译期 `access` 与接口注入、校验与运行调试 | [Smelter 构建插件](/zh/developers/smelter/) |

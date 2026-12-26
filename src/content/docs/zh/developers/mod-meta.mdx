@@ -3,23 +3,17 @@ title: 模组元数据
 description: copper.mod.json 的完整语法详解。
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+Copper 模组使用 `copper.mod.json` 或 `copper.mod.hjson` 作为元数据文件，放置在 Jar 根目录。加载器统一使用 HJSON 解析器读取，支持标准 JSON 以及注释、省略引号等 HJSON 语法。该格式与 Mindustry 原版的 `mod.json` / `mod.hjson` 不同。
 
-Copper 模组使用 **`copper.mod.json`**（或 `copper.mod.hjson`）作为元数据文件，位于 Jar **根目录**。它与 Mindustry 原版的 `mod.json` / `mod.hjson` **完全不同**，请注意区分。
+## 顶层结构
 
-<Aside type="note" title="HJSON 与 JSON">
-	HJSON 是 JSON 的超集：任何合法的 JSON 都是合法的 HJSON，此外还支持注释、省略引号等便捷写法。加载器对两种扩展名一视同仁，均使用 HJSON 语法解析。
-</Aside>
-
-## 文件顶层结构
-
-元数据文件分为两层：一个 `version` 字段（格式版本号，目前恒为 `1`）与一个 `meta` 对象（模组的实际信息）。
+顶层包含格式版本号 `version`（当前恒为 `1`）与元数据主体 `meta`：
 
 ```json
 {
   "version": 1,
   "meta": {
-    // ... 见下文
+    // 见下文
   }
 }
 ```
@@ -84,14 +78,13 @@ Copper 模组使用 **`copper.mod.json`**（或 `copper.mod.hjson`）作为元�
 
 ### id
 
-模组唯一标识。
+模组唯一标识（字符串）。
 
-- 类型：字符串
-- 格式：**`作者:模组名`**，中间必须有且仅有一个冒号（`:`）；
-- 允许的字符遵循 Java 包命名规则：字母、数字、下划线；**禁止**空格、点（`.`）、连字符（`-`）、逗号（`,`）；
-- 不允许以 `mindustry:` 开头、不允许等于 `mindustry`、不允许以 `loader:` 开头、不允许等于 `loader`（这些是保留 id）。
+- 格式为 `作者:模组名`，必须包含且仅包含一个冒号 `:`。
+- 字符集遵循 Java 包名规则（字母、数字、下划线），禁止空格、`.`、`-`、`,`。
+- 禁止等于 `mindustry` / `loader`，或以 `mindustry:` / `loader:` 开头。
 
-这个 `id` 决定模组在原版模组系统里的名字、内容的 bundle 键与数据目录，映射规则见[命名与映射](/zh/developers/naming/)。
+`id` 同时决定模组在原版模组系统中的名称、内容 bundle 键与数据目录，映射规则见[命名与映射](/zh/developers/naming/)。
 
 ```json
 "id": "example:examplemod"
@@ -99,35 +92,33 @@ Copper 模组使用 **`copper.mod.json`**（或 `copper.mod.hjson`）作为元�
 
 ### name
 
-- 类型：字符串
-- 在游戏中显示的模组名称，可以包含空格与格式代码。
+游戏中显示的模组名称（字符串），支持空格与颜色格式代码。
 
 ### author
 
-- 类型：字符串
+模组作者（字符串）。
 
 ### main
 
-- 类型：字符串，或 `{ "adapter": "<适配器名>", "value": "<目标声明>" }` 对象
-- 默认（字符串形式或 `adapter` 为 `"default"`）为主类的**全限定类名**（FQCN），**必须**以 `id` 把冒号替换为点后的形式开头。例如 `id` 为 `example:examplemod`，则 `main` 必须以 `example.examplemod.` 开头：
+主类声明，支持字符串或 `{ "adapter": "<适配器名>", "value": "<目标声明>" }` 对象。
+
+使用字符串（或 `adapter` 为 `"default"`）时，必须为主类全限定名，且必须以 `id` 将冒号替换为点后的前缀开头（如 `id` 为 `example:examplemod` 时，需以 `example.examplemod.` 开头）：
 
 ```json
 "main": "example.examplemod.ExampleMod"
 ```
 
-- 使用其他 JVM 语言适配器时可写为对象形式（见[语言适配器](/zh/developers/language-adapters/)）：
+使用其他 JVM 语言适配器时写为对象形式（见[语言适配器](/zh/developers/language-adapters/)）：
 
 ```json
 "main": { "adapter": "kotlin", "value": "example.examplemod.ExampleMod" }
 ```
 
-- 最终解析出的主类实例必须继承 `CopperMod`（见[主类与生命周期](/zh/developers/main-class/)）。
+最终解析出的主类实例必须继承 `CopperMod`（见[主类与生命周期](/zh/developers/main-class/)）。
 
 ### version
 
-- 类型：字符串
-- **语义化版本（SemVer）**，形如 `X.Y.Z`（缺省分量按 0 处理，如 `"1.2"` 等价于 `1.2.0`）；
-- 这是依赖系统比较版本的基础（见[版本、依赖与冲突](/zh/developers/versions/)）。
+模组版本号（字符串），采用 SemVer 格式 `X.Y.Z`（缺省分量补 0，如 `"1.2"` 等价于 `1.2.0`），见[版本、依赖与冲突](/zh/developers/versions/)。
 
 ```json
 "version": "1.0.0"
@@ -137,25 +128,19 @@ Copper 模组使用 **`copper.mod.json`**（或 `copper.mod.hjson`）作为元�
 
 ### description
 
-- 类型：字符串，默认 `""`
-- 显示在模组管理器中的简短描述。
+显示在模组管理器中的简短描述（字符串，默认 `""`）。
 
 ### hidden
 
-- 类型：布尔值，默认 `false`
-- 为 `true` 表示隐藏模组：仅作服务端或客户端逻辑，**不能注册新的游戏内容**（方块、物品等）；
-- 隐藏模组在语义上对标原版 Mindustry 的**插件**（Plugin）：只承载逻辑、对玩家隐藏；
-- **原版模式**下只加载隐藏模组（插件）与核心模组，普通 Copper 模组会被跳过，因此必须随游戏一起运行的配套逻辑应当做成隐藏模组，见[加载器命令行 · 原版模式](/zh/developers/cli/#原版模式)。
+布尔值，默认 `false`。设为 `true` 时表示隐藏模组（语义对标原版插件 Plugin），不能注册新的游戏内容（方块、物品等）。在原版模式（`--vanilla`）下仅加载隐藏模组与核心模组，见[加载器命令行 · 原版模式](/zh/developers/cli/#原版模式)。
 
 ### repo
 
-- 类型：字符串，默认 `""`
-- 模组仓库或主页地址。
+模组仓库或主页地址（字符串，默认 `""`）。
 
 ### extra
 
-- 类型：对象，默认 `{}`
-- 透传给原版 Mindustry `ModMeta` 的附加字段，例如 `subtitle`。Copper 核心模组会把它反序列化并桥接进 Mindustry 的模组注册表，因此这里只应放置原版 `ModMeta` 认识的字段；模组自定义的扩展元数据请使用下文的 `custom`。
+对象，默认 `{}`。透传给原版 Mindustry `ModMeta` 的附加字段（例如 `subtitle`）。此处仅应放原版 `ModMeta` 识别的字段，模组自定义扩展元数据请使用下文的 `custom`。
 
 ```json
 "extra": { "subtitle": "My subtitle" }
@@ -163,10 +148,10 @@ Copper 模组使用 **`copper.mod.json`**（或 `copper.mod.hjson`）作为元�
 
 ### custom
 
-- 类型：对象，默认 `{}`
-- 供模组或第三方库存放任意自定义静态元数据（例如模组列表标签、扩展配置、声明式标记），无需加载模组类即可在启动期读取；
-- **严格按模组 id 区分命名空间**：`custom` 的每个顶层键都必须是合法的 Copper 模组 id（`作者:模组名`，与 `id` 字段遵循同一校验规则，不允许裸键或 `mindustry` / `loader` 保留前缀），否则解析直接报错；
-- 每个命名空间下的值可以是任意合法的 JSON / HJSON 值（对象、数组、字符串、数字、布尔值或 `null`）。
+对象，默认 `{}`。用于存放任意静态自定义元数据（如标签、链接、声明式配置），无需加载模组类即可在启动期读取。
+
+- 每个顶层键都必须是合法的 Copper 模组 id（`作者:模组名`，禁止裸键或 `mindustry` / `loader` 保留前缀），否则解析报错。
+- 命名空间下的值可以是任意 JSON / HJSON 值。
 
 ```json
 "custom": {
@@ -182,21 +167,19 @@ Copper 模组使用 **`copper.mod.json`**（或 `copper.mod.hjson`）作为元�
 }
 ```
 
-运行时通过 `Mod` 实例上的访问器读取（返回 `copper.loader.util.Jval`）：
+运行时通过 `Mod` 实例读取（返回 `copper.loader.util.Jval`）：
 
 ```java
 for (Mod mod : Loader.mods.getMods()) {
     if (mod.hasCustom("alice:modmenu")) {
         Jval data = mod.getCustom("alice:modmenu");
-        // 读取自定义字段
     }
 }
 ```
 
 ### languageAdapters
 
-- 类型：对象（映射：适配器名称 → 实现类全限定名），默认 `{}`
-- 由语言库前置模组声明自定义 `copper.loader.mod.adapter.LanguageAdapter` 实现，供下游模组在 `main` 或 `entrypoints` 中引用；`"default"` 为内置保留名，不可覆盖（详见[语言适配器](/zh/developers/language-adapters/)）。
+对象（适配器名称 → 实现类全限定名），默认 `{}`。由语言库前置模组声明自定义 `copper.loader.mod.adapter.LanguageAdapter` 实现，`"default"` 为保留名不可覆盖，详见[语言适配器](/zh/developers/language-adapters/)。
 
 ```json
 "languageAdapters": {
@@ -206,8 +189,7 @@ for (Mod mod : Loader.mods.getMods()) {
 
 ### entrypoints
 
-- 类型：对象（映射：入口点键 → 字符串、`{ "adapter", "value" }` 对象或它们的数组），默认 `{}`
-- 声明本模组对外提供的类型化入口点，适合**跨模组扩展与可选依赖集成**：只有当消费方主动查询某个键时，对应的入口点类才会被懒加载并实例化；消费方模组未安装时，入口点类不会被加载，因此不会触发 `ClassNotFoundException` 或 `NoClassDefFoundError`。
+对象（入口点键 → 字符串、`{ "adapter", "value" }` 对象或数组），默认 `{}`。用于声明跨模组扩展和可选依赖集成的懒加载入口点：仅在消费方主动查询对应键时才会加载和实例化，消费方未安装时不会触发类加载。
 
 ```json
 "entrypoints": {
@@ -220,42 +202,38 @@ for (Mod mod : Loader.mods.getMods()) {
 }
 ```
 
-每条入口点定义支持三种写法：
+默认适配器支持三种写法：
 
-| 写法 | 解析行为 |
-| ---- | -------- |
-| `pkg.ClassName` | 从本模组容器加载类并调用无参构造器，类必须实现或继承目标类型 |
-| `pkg.ClassName::FIELD` | 读取该类的静态字段，字段值必须非空且兼容目标类型 |
-| `pkg.ClassName::method` | 当目标类型为函数式接口时适配匹配的静态方法；否则查找返回目标类型的无参静态工厂方法 |
+| 写法 | 行为 |
+| ---- | ---- |
+| `pkg.ClassName` | 从本模组容器加载类并调用无参构造器，需实现或继承目标类型 |
+| `pkg.ClassName::FIELD` | 读取静态字段，值必须非空且兼容目标类型 |
+| `pkg.ClassName::method` | 目标为函数式接口时适配匹配的静态方法；否则调用返回目标类型的无参静态工厂方法 |
 
-**命名空间与可选依赖可见性：** 第三方模组定义入口点键时，推荐使用自身模组 id 作为前缀（`作者:模组名` 或 `作者:模组名:子键`，如 `alice:modmenu`、`alice:modmenu:screens`）。当入口点键以某个已安装的 Copper 模组 id 开头时，Copper 会在解析阶段自动为提供方建立指向该模组**导出类**的可选可见性通道，无需把对方写进必填的 `dependencies` 中。
+第三方模组定义入口点键时，建议以自身模组 id 为前缀（如 `alice:modmenu` 或 `alice:modmenu:screens`）。当入口点键以某个已安装的 Copper 模组 id 开头时，Copper 会在解析阶段自动建立指向该模组导出类的依赖通道，无需将其写入 `dependencies`。
 
-消费方模组通过 `Loader.mods.entrypoints`（`copper.loader.mod.entrypoint.Entrypoints`）按模组加载顺序查询与调用入口点，同一入口点在同一目标类型下只实例化一次并缓存：
+消费方通过 `Loader.mods.entrypoints` 按模组加载顺序查询和调用，同一入口点在同一目标类型下只实例化一次并缓存：
 
 ```java
 import copper.loader.Loader;
 import copper.loader.mod.entrypoint.EntrypointContainer;
 
-// 快速检查是否存在入口点（不触发类加载）
 if (Loader.mods.entrypoints.has("alice:modmenu")) {
-    // 直接获取实例列表
     List<ModMenuApi> apis = Loader.mods.entrypoints.get("alice:modmenu", ModMenuApi.class);
 
-    // 附带来源模组信息的懒加载容器
     for (EntrypointContainer<ModMenuApi> c : Loader.mods.entrypoints.getContainers("alice:modmenu", ModMenuApi.class)) {
         String modId = c.getProvider().id;
         ModMenuApi api = c.getEntrypoint();
     }
 
-    // 批量调用（单个失败不会中断其余模组，最终汇总抛出 EntrypointException）
+    // 批量调用：单个失败不中断其余模组，最后汇总抛出 EntrypointException
     Loader.mods.entrypoints.invoke("alice:modmenu", ModMenuApi.class, api -> api.register());
 }
 ```
 
 ### dependencies
 
-- 类型：对象（映射：模组 id → 版本过滤条件）
-- 声明本模组依赖的其他模组及其版本要求。版本过滤条件的写法见[版本、依赖与冲突](/zh/developers/versions/#版本过滤条件写法)。
+对象（模组 id → 版本过滤条件），声明强依赖及版本要求。过滤条件语法见[版本、依赖与冲突 · 版本过滤条件写法](/zh/developers/versions/#版本过滤条件写法)。
 
 ```json
 "dependencies": {
@@ -264,17 +242,11 @@ if (Loader.mods.entrypoints.has("alice:modmenu")) {
 }
 ```
 
-**特殊 id：**
-
-| id | 含义 |
-| -- | ---- |
-| `mindustry` | 游戏本体（按游戏版本检查） |
-| `loader` | Copper 加载器（按加载器版本检查） |
+除普通模组 id 外，支持两个特殊目标：`mindustry`（游戏本体）与 `loader`（Copper 加载器）。
 
 ### conflicts
 
-- 类型：对象（映射：模组 id → 版本过滤条件）
-- 声明本模组**与哪些模组冲突**。如果环境中存在匹配版本的目标模组，加载被拒绝。
+对象（模组 id → 版本过滤条件），声明与指定模组或版本范围冲突（同样支持 `mindustry` 和 `loader`）。环境中存在匹配目标时拒绝加载，目标不存在时正常通过：
 
 ```json
 "conflicts": {
@@ -282,23 +254,14 @@ if (Loader.mods.entrypoints.has("alice:modmenu")) {
 }
 ```
 
-<Aside type="note" title="原版没有显式冲突的概念">
-	这是 Copper **新增**的能力：原版 Mindustry 没有显式冲突的概念。冲突判断与依赖一致，同样支持 `mindustry` 与 `loader` 特殊 id（例如声明与某些游戏版本冲突）。
-</Aside>
-
-#### 依赖与冲突的区别
-
-| | 目标存在且版本匹配 | 目标不存在 |
-| - | ----------------- | ---------- |
-| `dependencies` | 通过（并建立类可见性，见[类隔离机制](/zh/developers/class-visibility/)） | **报错**：找不到依赖 |
-| `conflicts` | **报错**：模组冲突 | 通过 |
+| 字段 | 目标存在且版本匹配 | 目标不存在 |
+| ---- | ----------------- | ---------- |
+| `dependencies` | 通过并建立类可见性（见[类隔离机制](/zh/developers/class-visibility/)） | 报错：找不到依赖 |
+| `conflicts` | 报错：模组冲突 | 通过 |
 
 ### exports
 
-- 类型：字符串数组
-- 控制本模组的类对**其他模组**的可见性。每条规则是 `"include <模式>"` 或 `"exclude <模式>"`，模式支持通配符 `*`（任意字符序列）与 `?`（单个字符）；
-- 规则**从上到下依次匹配**，第一条匹配的规则生效；没有规则匹配时默认**拒绝**；
-- 系统会在你写的规则**末尾自动追加** `include <id 的点形式>.*`（例如 `include example.examplemod.*`）。
+字符串数组，默认 `[]`。控制本模组对其他模组的类可见性。每条规则为 `"include <模式>"` 或 `"exclude <模式>"`，支持 `*` 和 `?` 通配符，按顺序从上到下匹配，首条命中的规则生效；未命中默认不可见。系统会在列表末尾自动追加 `include <id 的点形式>.*`。
 
 ```json
 "exports": [
@@ -307,13 +270,9 @@ if (Loader.mods.entrypoints.has("alice:modmenu")) {
 ]
 ```
 
-上面例子的意图：隐藏 `internal` 子包，其余全部导出。因为 `exclude` 写在前面，先匹配到它就会拒绝。
-
 ### imports
 
-- 类型：对象（映射：依赖模组 id → 规则或规则数组）
-- 针对某个依赖模组，**额外授予**的类可见性。规则语法与 `exports` 相同（从上到下匹配）；
-- 只有**声明在 `dependencies` 中**的模组才能出现在这里。
+对象（依赖模组 id → 规则或规则数组），默认 `{}`。针对已在 `dependencies` 中声明的模组，额外放行对方未导出的类，语法与 `exports` 相同（详见[类隔离机制 · 导入规则](/zh/developers/class-visibility/#导入规则)）。
 
 ```json
 "imports": {
@@ -321,14 +280,9 @@ if (Loader.mods.entrypoints.has("alice:modmenu")) {
 }
 ```
 
-> 行为细节与典型用法见[类隔离机制 · 导入规则](/zh/developers/class-visibility/#导入规则)。
-
 ### extensions
 
-- 类型：字符串数组，默认 `[]`
-- 声明运行在 **Mixin 变换管线之外**的扩展包列表（例如自定义的 `IMixinConfigPlugin`、`IEnvironmentTokenProvider`、`InjectionPoint`、`ITargetSelectorDynamic`、`IMixinErrorHandler` 等）；
-- 每个元素必须是精确包名（自动去除尾部 `.`，禁止空白字符、`/` 与 `*`）；
-- 属于 `extensions` 包的类由容器专属的 `ExtensionClassLoader` 直接加载原始字节码，不经过 Mixin 变换，且无法访问任何模组的非扩展类（完整规则与示例见[扩展包](/zh/developers/extensions/)）。
+字符串数组，默认 `[]`。声明运行在 Mixin 变换管线之外的扩展包（如 `IMixinConfigPlugin`、`IEnvironmentTokenProvider`、`InjectionPoint`、`ITargetSelectorDynamic`、`IMixinErrorHandler`），每项须为精确包名（禁止空白字符、`/` 和 `*`）。详见[扩展包](/zh/developers/extensions/)。
 
 ```json
 "extensions": [
@@ -338,11 +292,7 @@ if (Loader.mods.entrypoints.has("alice:modmenu")) {
 
 ### mixins
 
-- 类型：对象（映射：目标模组 id → 配置路径）
-- 声明本模组要注入的目标，以及对应的 Mixin 配置文件路径；
-- **目标 id** 可以是 `mindustry`（游戏本体）或任意已安装模组的 id（包括其他 Copper 模组，也包括原版 Mindustry 模组，如 `mindustry:new-horizon`）；
-- **配置路径**是相对于 `assets/copper/` 的文件路径，例如 `"mixins/mindustry.json"` 实际指向 Jar 内的 `assets/copper/mixins/mindustry.json`；
-- 配置文件的语法见[Mixin 配置 JSON 详解](/zh/developers/mixin/config/)。
+对象（目标模组 id → 配置路径），默认 `{}`。目标 id 可以是 `mindustry` 或任意已安装模组（含原版模组 `mindustry:<名>`），不能是 `loader`。配置路径相对于 `assets/copper/`，如 `"mixins/mindustry.json"` 指向 `assets/copper/mixins/mindustry.json`。配置文件语法见[Mixin 配置 JSON 详解](/zh/developers/mixin/config/)。
 
 ```json
 "mixins": {
@@ -351,37 +301,35 @@ if (Loader.mods.entrypoints.has("alice:modmenu")) {
 }
 ```
 
-**注意：** `loader` 不是合法的 Mixin 目标，不能对加载器自身应用 Mixin。
+## 格式版本
 
-## 元数据格式版本
-
-当前版本号为 `1`（顶层 `version` 字段）。加载器按版本号选择对应的解析器，未来格式变更时老版本仍可被兼容读取。版本号非法（`<= 0` 或超出支持范围）时，加载会报错：
+顶层 `version` 当前恒为 `1`。版本号小于等于 0 或超出支持范围时，启动报错：
 
 ```
 meta version is not supported: <版本号>
 ```
 
-## 字段速查表
+## 字段速查
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 | ---- | ---- | ---- | ------ | ---- |
-| `version`（顶层） | 整数 | 是 | — | 格式版本号，当前为 `1` |
+| `version`（顶层） | 整数 | 是 | — | 元数据格式版本，当前为 `1` |
 | `meta`（顶层） | 对象 | 是 | — | 元数据主体 |
 | `id` | 字符串 | 是 | — | `作者:模组名` |
 | `name` | 字符串 | 是 | — | 显示名称 |
 | `author` | 字符串 | 是 | — | 作者 |
-| `main` | 字符串 | 是 | — | 主类 FQCN，必须以 id 的点形式开头 |
+| `main` | 字符串 / 对象 | 是 | — | 主类声明（FQCN 或 `{ adapter, value }`） |
 | `version` | 字符串 | 是 | — | SemVer 版本 |
 | `description` | 字符串 | 否 | `""` | 描述 |
-| `hidden` | 布尔 | 否 | `false` | 隐藏模组（无新内容） |
+| `hidden` | 布尔 | 否 | `false` | 隐藏模组（不能注册新内容） |
 | `repo` | 字符串 | 否 | `""` | 仓库地址 |
-| `extra` | 对象 | 否 | `{}` | 透传给原版 `ModMeta` 的附加字段 |
+| `extra` | 对象 | 否 | `{}` | 透传给原版 `ModMeta` 的字段 |
 | `custom` | 对象 | 否 | `{}` | 按模组 id 命名空间隔离的自定义元数据 |
-| `languageAdapters` | 对象 | 否 | `{}` | 注册自定义语言适配器（适配器名 → 实现类 FQCN） |
-| `entrypoints` | 对象 | 否 | `{}` | 懒加载类型化入口点（支持字符串与 `{ adapter, value }` 对象） |
-| `dependencies` | 对象 | 否 | `{}` | 依赖（id → 版本过滤） |
+| `languageAdapters` | 对象 | 否 | `{}` | 自定义语言适配器（适配器名 → 实现类 FQCN） |
+| `entrypoints` | 对象 | 否 | `{}` | 懒加载类型化入口点 |
+| `dependencies` | 对象 | 否 | `{}` | 强依赖（id → 版本过滤） |
 | `conflicts` | 对象 | 否 | `{}` | 显式冲突（id → 版本过滤） |
 | `exports` | 字符串数组 | 否 | `[]` | 导出规则 |
 | `imports` | 对象 | 否 | `{}` | 导入规则（依赖 id → 规则） |
-| `extensions` | 字符串数组 | 否 | `[]` | 脱离 Mixin 管线的扩展包列表（`ExtensionClassLoader`） |
+| `extensions` | 字符串数组 | 否 | `[]` | 脱离 Mixin 管线的扩展包列表 |
 | `mixins` | 对象 | 否 | `{}` | Mixin 配置（目标 id → 路径） |

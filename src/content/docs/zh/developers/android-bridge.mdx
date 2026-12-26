@@ -5,41 +5,41 @@ description: Android 上以真 JVM 运行桌面版加载器与桌面版游戏的
 
 import { Aside, FileTree } from '@astrojs/starlight/components';
 
-[android-bridge](https://github.com/MDTCopper/android-bridge) 是 Copper 在 Android 上的实现方式：它在设备上起一个**真 JVM**，直接运行**桌面版**游戏 Jar 与**桌面版**加载器。本文面向需要理解或接入这套方案的人——宿主开发者、以及维护版本适配的人。玩家侧不需要这些，见[使用移动版](/zh/players/mobile/)。
+[android-bridge](https://github.com/MDTCopper/android-bridge) 是 Copper 在 Android 上的运行方案：在设备上启动一个真 JVM，直接运行桌面版 Mindustry Jar 和桌面版加载器。本文面向宿主应用开发者与维护版本适配的贡献者；玩家使用指南见[使用移动版](/zh/players/mobile/)。
 
 ## 为什么不用 ART
 
-Copper 早期曾维护过一条基于 ART 的路线：构建期把游戏与模组注入 Mixin 后用 d8 转成 dex 缓存，设备运行时直接加载到 Android 自身的 ART 上。这条路线已在加载器中**移除**，目前 Android 端只保留 `android-bridge`。
+Copper 早期曾维护过基于 ART 的方案：构建期将游戏与模组注入 Mixin 后用 d8 转为 dex 缓存，运行时直接加载到 Android ART 上。该方案已从加载器中移除，目前 Android 端只保留 `android-bridge`。
 
-直觉上 ART 是面向移动端优化的 Java 运行时，直接跑在上面理应更快更省电——但 ART 的优化目标是**标准安装 App 的内存占用、功耗发热、安装包体积与冷启动**，而不是**自定义类加载器场景下的峰值算力**。Copper 的容器隔离机制依赖自定义 `ClassLoader` 动态加载外部 dex，在 ART 上恰好踩中了最坏组合：**加载慢，稳态也慢**。
+ART 的优化目标是标准安装 App 的内存占用、功耗、包体积与冷启动，而不是自定义类加载器下的峰值算力。Copper 的容器隔离依赖自定义 `ClassLoader` 动态加载外部 dex，在 ART 上会同时遇到加载慢和稳态慢两个问题：
 
-### 加载期为什么慢
+### 加载期开销
 
-- **`ClassLoaderContext` 校验失败，AOT 直接作废**：ART 复用预编译的 `.odex` / `.oat` 机器码前，会严格校验当前的类加载器链；只要经过 ART 不认识的自定义 `ClassLoader`，校验就会失败，哪怕磁盘上已有编译产物也会退回慢路径；
-- **失去 `.vdex` 预验证与零拷贝 `mmap`**：系统安装的 APK 可以直接把未压缩的 `classes.dex` 映射到内存并复用预验证结果；自定义加载器加载外部或动态 dex 时，ART 往往要在运行期现场做 DEX 校验，并解析字符串池、类型表与方法索引；
-- **跨 DEX 查找成本**：每个模组容器各自对应动态 dex，冷加载阶段类解析需要在多个 `DexFile` 间依次查表，延迟随之放大。
+- `ClassLoaderContext` 校验失败导致 AOT 失效：ART 复用 `.odex` / `.oat` 机器码前会校验类加载器链，经过自定义 `ClassLoader` 时校验失败，即使磁盘已有编译产物也会退回慢路径。
+- 失去 `.vdex` 预验证与零拷贝 `mmap`：系统安装的 APK 可以直接将未压缩的 `classes.dex` 映射进内存并复用预验证结果；自定义加载器加载动态 dex 时，ART 需要在运行期现场执行 DEX 校验并解析字符串池、类型表与方法索引。
+- 跨 DEX 查找成本：每个模组容器对应独立动态 dex，冷加载期间需要在多个 `DexFile` 间依次查表。
 
-### 进入稳态后为什么仍然打不过真 JVM
+### 稳态性能差距
 
-- **后端编译器定位不同**：HotSpot C2 是激进的服务器级推测编译器，会做全局类层次分析（CHA）、基于推测的大胆内联与去优化（Deoptimization）、深层逃逸分析与标量替换，以及循环展开和 NEON 自动向量化；ART 的 Optimizing Compiler 受限于手机的功耗与内存红线，编译预算克制、内联深度小、逃逸分析与向量化明显弱一档，也没有 HotSpot 那套全局推测加去优化体系；
-- **自定义 `ClassLoader` 进一步削弱内联**：大量业务类落在非标准加载器中，跨边界调用和类型解析难以走快路径，内联缓存（Inline Cache）容易退化，很多在 HotSpot 里会被 C2 直接内联掉的小方法与接口分发，在 ART 上只能保留为真实的虚方法调用；
-- **DEX 寄存器指令集的红利在 JIT 后归零**：「寄存器指令集比 JVM 栈指令集快」只对解释执行成立——一旦编译成 ARM64 机器码，双方都会先转成 SSA 再重新做寄存器分配，稳态拼的纯粹是后端优化器；
-- **GC 读屏障开销**：为保住前台帧率，ART 长期采用低延迟优先的并发复制 GC（CC GC），对象引用读取路径上带读屏障（Read Barrier），在高频遍历对象图的计算中会带来持续的吞吐开销（Android 14+ 逐步推进 CMC GC 后才有所缓解）；而移植版 OpenJDK（如 G1）更偏向吞吐量设计。
+- 编译器优化策略不同：HotSpot C2 是激进的服务器级推测编译器，支持全局类层次分析（CHA）、推测内联与去优化（Deoptimization）、深层逃逸分析、标量替换、循环展开和 NEON 自动向量化；ART 的 Optimizing Compiler 受移动端功耗与内存限制，编译预算保守、内联深度浅，也没有全局推测加去优化机制。
+- 自定义 `ClassLoader` 削弱内联：大量业务类位于非标准加载器中，跨边界调用和类型解析容易导致内联缓存退化，原本会被 C2 内联的小方法与接口调用在 ART 上退化为虚方法调用。
+- 寄存器指令集优势在 JIT 后消失：DEX 寄存器指令集相对 JVM 栈指令集的优势只体现在解释执行阶段。编译为 ARM64 机器码时，双方都会先转为 SSA 再重新做寄存器分配，稳态性能取决于后端优化器。
+- GC 读屏障开销：为保障前台帧率，ART 长期采用并发复制 GC（CC GC），对象引用读取路径带有读屏障（Android 14+ 推进 CMC GC 后有所缓解）；移植版 OpenJDK（如 G1）更侧重吞吐量。
 
-### 两条路线的取舍
+### 方案对比
 
-| | 原 ART 路线（已移除） | android-bridge 路线 |
+| 维度 | 原 ART 方案（已移除） | android-bridge 方案 |
 | ---- | ---- | ---- |
-| 运行时 | Android 原生 **ART**（动态 dex + 自定义 `ClassLoader`） | 桥起一个**真 JVM**，跑桌面版本体 |
-| 启动与换模组 | 首次与每次换模组都要重新构建 dex 缓存，且加载期校验开销大 | **不需要预先构建**，装好即启动，换模组重启即生效 |
-| 稳态性能 | **较弱**：掉出 AOT，JIT 保守，自定义加载器削弱内联 | **强**：HotSpot C2 激进推测优化 |
-| 内存与功耗 | 内存占用更低、功耗更克制 | **高**：独立 JVM 堆、Code Cache 与 C2 编译开销更大 |
-| Mixin | 构建期注入，调试手段受限 | **运行期**注入，与桌面版完全一致 |
-| 版本维护 | 一套实现可覆盖较多版本 | **高**：要跟着游戏版本与 arc 原生库持续适配 |
+| 运行时 | Android 原生 ART（动态 dex + 自定义 `ClassLoader`） | 桥接启动真 JVM，运行桌面版游戏 |
+| 启动与换模组 | 首次与每次换模组均需重建 dex 缓存，加载校验慢 | 无需预构建缓存，换模组重启即生效 |
+| 稳态性能 | 较弱（AOT 失效、JIT 保守、内联受限） | 强（HotSpot C2 优化） |
+| 内存与功耗 | 较低 | 较高（独立 JVM 堆、Code Cache 与 C2 开销） |
+| Mixin 行为 | 构建期注入，调试受限 | 运行期注入，与桌面版一致 |
+| 维护成本 | 较低 | 较高（需持续跟进游戏版本与 arc 原生库适配） |
 
-一句话：**移植版 HotSpot JVM 是拿更高的内存占用与相对更高的发热耗电，换来了明显更强的稳态算力、免构建缓存的体验，以及与桌面版完全一致的运行期 Mixin 行为。** 代价是游戏版本与原生库适配需要持续跟进。
+移植版 HotSpot JVM 以更高的内存占用和功耗为代价，换取了更好的稳态性能、免预构建体验以及与桌面版一致的运行期 Mixin 行为。
 
-## 这条路线跑什么
+## 启动流程
 
 ```mermaid
 sequenceDiagram
@@ -56,72 +56,72 @@ sequenceDiagram
     加载器->>游戏: 执行游戏入口，游戏开始运行
 ```
 
-桥自己**不认识模组**：它只负责起 JVM、摆好 classpath、起游戏。模组能力来自被它启动的桌面版加载器，所以 Mixin 等修改器的行为与桌面版完全一致。
+桥本身不感知模组，只负责拉起 JVM、组装 classpath 并启动入口。模组与 Mixin 能力完全由桌面版加载器提供，因此运行期行为与桌面版一致。
 
 ## 支持范围
 
 | 项目 | 范围 |
 | ---- | ---- |
-| Android | **11（API 30）及以上** |
+| Android | 11（API 30）及以上 |
 | ABI | `arm64-v8a`、`armeabi-v7a`、`x86_64` |
-| 游戏版本 | 官方发行版 **146 – 160.9**，BE 构建号 **24369 – 27928**（两套编号各自独立，互不可比） |
-| 游戏 Jar | 必须是**带资源的桌面版**；只有类的那种跑不起来 |
+| 游戏版本 | 官方发行版 `146 – 160.9`、BE 构建号 `24369 – 27928`（两套编号独立） |
+| 游戏 Jar | 必须是带资源的桌面版 Jar，仅含 class 的构建无法启动 |
 
-<Aside type="note" title="32 位 ARM">
-	JDK 25 在 32 位 ARM 上不提供 G1 垃圾回收器，而桥默认会注入 `-XX:+UseG1GC`，会让 JVM 直接崩。这一档要用 `-J -XX:+UseSerialGC`（一句话既选了 GC、又让桥的 G1 那组不再注入）或 `--no-jvm-args`；启动器会为这类设备自动补上。
+<Aside type="caution" title="32 位 ARM 设备">
+	JDK 25 在 32 位 ARM 上不提供 G1 GC，而桥默认注入 `-XX:+UseG1GC` 会导致 JVM 崩溃。这类设备需传入 `-J -XX:+UseSerialGC`（同时替换 GC 并禁用桥默认的 G1 参数组）或 `--no-jvm-args`。官方启动器会自动处理。
 </Aside>
 
 ## 宿主与载荷
 
-桥是「一个 jar」，但**不携带跑游戏需要的一切**。宿主必须提供下面这些，全是绝对路径：
+桥本身只是一个 Jar，运行所需的载荷需由宿主以绝对路径提供：
 
 | 载荷 | 参数 | 说明 |
 | ---- | ---- | ---- |
-| 游戏本体 Jar | `-G <path>` | 带资源的**桌面版**。它自带 arc 与 assets，不用另外给 arc 的 Java 包 |
+| 游戏本体 Jar | `-G <path>` | 带资源的桌面版 Jar（内置 arc Java 类与 assets，无需另附 arc Jar） |
 | JRE | `--java <jre>/bin/java` | Android 版 OpenJDK 25 |
-| arc 原生库 | `--arc-lib <dir>` | 原生实现（`.so`），**不是** Java 包。缺了游戏能起，但会缺掉一部分依赖原生实现的功能（例如声音） |
-| `bridge.jar` | 由组件工厂追加 `--bridge-jar` | **不要自己传这个参数** |
-| 加载器 | `-L` / `--loader-jar` | 要模组或 Mixin 时用，见下文 |
-| （可选）ANGLE | `--angle` 或 `--angle-path <dir>` | 只给 GL 驱动有问题的设备 |
+| arc 原生库 | `--arc-lib <dir>` | 原生 `.so` 目录（非 Java 包）。缺失时游戏可启动，但依赖原生库的功能（如音频）会不可用 |
+| `bridge.jar` | 由组件工厂追加 `--bridge-jar` | 不要手动传入此参数 |
+| 加载器 | `-L` / `--loader-jar` | 需要模组或 Mixin 时传入，见下文 |
+| ANGLE（可选） | `--angle` 或 `--angle-path <dir>` | 仅用于存在 GL 驱动兼容问题的设备 |
 
-<Aside type="note" title="arc 原生库要和本体同源">
-	原生库必须与本体 Jar 里的 arc 是**同一个版本**，否则往往不是启动就炸，而是第一次用到才炸。Host 应从该版本游戏 Jar 的 `version.properties` 取 `commitHash`，再去 Mindustry 的 `gradle.properties` 查 `archash`；查不到时桥会照常启动，但游戏会缺掉一部分依赖原生实现的功能（例如没有声音）。
+<Aside type="note" title="arc 原生库版本必须匹配">
+	原生库必须与游戏 Jar 内置的 arc 版本一致，否则会在首次调用相关原生功能时崩溃。宿主应从游戏 Jar 的 `version.properties` 读取 `commitHash`，再查 Mindustry `gradle.properties` 中的 `archash` 来拉取对应版本的 `.so`。
 </Aside>
 
 ## 启动参数
 
 | 选项 | 值 | 必需 | 说明 |
 | ---- | ---- | ---- | ---- |
-| `-G`, `--game-jar` | path | ✅ | 游戏 Jar / 额外 classpath Jar，可重复；**顺序有意义** |
-| `-D`, `--game-data` | path | ✅ | 游戏数据目录：存档、设置、模组、`last_log.txt` |
-| `-C`, `--cache-path` | path | ✅ | 桥的运行期目录：抽出的原生库与 `tmp` |
-| `--java` | path | ✅ | Android JRE 的 `bin/java`，不是桌面 JDK |
+| `-G`, `--game-jar` | path | ✅ | 游戏 Jar 或额外 classpath Jar，可重复，顺序有效 |
+| `-D`, `--game-data` | path | ✅ | 游戏数据目录（存档、设置、模组、`last_log.txt`） |
+| `-C`, `--cache-path` | path | ✅ | 桥的运行期目录（解压后的原生库与 `tmp`） |
+| `--java` | path | ✅ | Android JRE 的 `bin/java` |
 | `--arc-lib` | path | 实际必需 | arc 原生库目录 |
-| `-L`, `--loader-jar` | path | | 注入加载器的 Jar，可重复；**顺序即 classpath 顺序** |
-| `--main` | class | | 注入加载器的主类（配 `-L` 用） |
-| `--bridge-jar` | path | | 宿主加载桥的那份 Jar，**只由组件工厂追加** |
-| `--gl3` / `--gl2` | flag | | 请求 OpenGL ES 3（默认）/ ES 2 |
-| `--abi` | abi | | 一般不用给：不传时按设备认；只在排查「载荷与设备对不上」时覆盖 |
-| `-J`, `--jvm-args` | arg | | **一条一个** `-J`，可重复 |
-| `--no-jvm-args` | flag | | 关掉桥注入的 JVM 调优参数 |
-| `-d` / `--verbose` | flag | | 桥自己的日志开到 `[D]` / `[V]` |
-| `--logcat` | flag | | 除文件外也写 Android log；不加就只有 `[E]` 行会进 logcat |
-| 裸词 / `--` 之后 | | | 位置参数：直接给游戏；注入加载器时先给加载器 |
+| `-L`, `--loader-jar` | path | | 注入加载器的 Jar，可重复，顺序即 classpath 顺序 |
+| `--main` | class | | 注入加载器的主类（配合 `-L` 使用） |
+| `--bridge-jar` | path | | 宿主加载的桥 Jar，仅由组件工厂自动追加 |
+| `--gl3` / `--gl2` | flag | | 请求 OpenGL ES 3（默认）或 ES 2 |
+| `--abi` | abi | | 覆盖设备检测到的 ABI，一般仅用于排查 ABI 不匹配问题 |
+| `-J`, `--jvm-args` | arg | | 额外 JVM 参数，每条一个 `-J`，可重复 |
+| `--no-jvm-args` | flag | | 禁用桥默认注入的 JVM 调优参数 |
+| `-d` / `--verbose` | flag | | 开启桥的 `[D]` / `[V]` 级别日志 |
+| `--logcat` | flag | | 同时输出到 Android logcat（默认仅 `[E]` 级别写入 logcat） |
+| 裸词 / `--` 之后 | | | 位置参数：直接传给游戏；注入加载器时先传给加载器 |
 
-<Aside type="note" title="`--` 是唯一的口子">
-	桥的解析器遇到**不认识的、以 `-` 开头的词会直接报错**，所以加载器选项与游戏的 `-` 参数都不能直接写在向量里。桥和加载器各自认一次 `--`，因此要套两层：
+<Aside type="note" title="使用 -- 分隔各层参数">
+	桥的参数解析器遇到不认识的 `-` 开头参数会直接报错，因此加载器参数和游戏参数都需要通过 `--` 分隔。桥和加载器各自消费一层 `--`，示例：
 
 	```text
 	--loader-jar wrapper.jar --loader-jar standalone.jar --main copper.wrapper.Main \
 	  -- --vanilla -- -width 800
 	```
 
-	桥自己的选项必须写在第一个 `--` **之前**；加载器的选项写在**第二个** `--` 之前，给游戏的参数放第二个 `--` 之后。
+	第一个 `--` 之前是桥的参数，两个 `--` 之间是加载器参数，第二个 `--` 之后传给游戏本体。
 </Aside>
 
 ## 加载器与模组
 
-桥本身不认识模组，要让游戏跑在 Copper 上就得让桌面版加载器先接管启动。给 CopperLoader 写的适配器是 [loader-wrapper](https://github.com/MDTCopper/loader-wrapper)，做法是把两个 Jar 交给桥，并让适配器当主类：
+要通过桥运行 Copper 加载器，需要借助适配器 [loader-wrapper](https://github.com/MDTCopper/loader-wrapper)，按顺序传入两个 Jar 并指定适配器主类：
 
 ```text
 --loader-jar loader-wrapper-<版本>.jar
@@ -129,67 +129,61 @@ sequenceDiagram
 --main copper.wrapper.Main
 ```
 
-- `-L` 的顺序**就是 classpath 顺序**：适配器在前（它是主类），加载器桌面 Jar 在后；
-- wrapper 把桥给的 classpath 原样翻译成加载器自己的 `--game-jar`，加载器随后接管启动——读取模组、建立 Mixin 引擎，最后回到桥的入口把游戏起来；
-- 加载器自己的选项（`--vanilla`、`-d`、`--mixin-flag` 等）因此能直接从启动参数给，剩下的交给游戏本体；
-- 模组放在 `<数据目录>/copper/mods/` 与 `<数据目录>/mods/`，与桌面版一致。
+- `-L` 的顺序决定 classpath 顺序，适配器在前，桌面版 standalone 加载器在后。
+- `loader-wrapper` 会将桥提供的 classpath 转换为加载器的 `--game-jar`，随后由加载器读取模组、初始化 Mixin 引擎，再交回桥的入口启动游戏。
+- 加载器选项（`--vanilla`、`-d`、`--mixin-flag` 等）可直接通过参数传入，其余参数转发给游戏本体。
+- 模组目录仍为 `<数据目录>/copper/mods/` 与 `<数据目录>/mods/`，与桌面版一致。
 
-<Aside type="note" title="不用加载器时">
-	不带 `-L` 启动就是纯粹的原版桌面版游戏。加载器的原版模式（`--vanilla`）在这条路上同样可用，含义见[加载器命令行 · 原版模式](/zh/developers/cli/#原版模式)。
-</Aside>
+不传 `-L` 时会直接启动原版桌面游戏；也可以在加载器层传入 `--vanilla` 进入原版模式，见[加载器命令行 · 原版模式](/zh/developers/cli/#原版模式)。
 
 ## 文件布局
 
-桥的库多版本共用，每个版本只各占一份自己的运行期目录与数据目录：
+桥的公共组件可由多个游戏版本共享，每个版本只需独立维护数据目录和运行期缓存目录：
 
 <FileTree>
 - 数据根/
-	- bridge/ — 桥的库（各版本共用）
-		- `bridge-<版本>.jar` — 桥本身
-		- jre/ — Java 运行环境（按设备架构装一次）
-		- `arc/<arc 引用>/<架构>/` — arc 原生库，按游戏版本用到的 arc 分开存放
+	- bridge/ — 各版本共用的桥组件
+		- `bridge-<版本>.jar` — 桥本体
+		- jre/ — Java 运行环境（按设备架构安装一次）
+		- `arc/<arc 引用>/<架构>/` — 按 arc 版本分目录存放的原生库
 	- `<版本目录>/`
 		- data/ — 该版本的游戏数据目录（存档、设置、模组、日志）
-		- bridge/cache/ — `-C`：桥为这个版本摆出来的运行期文件
+		- bridge/cache/ — `-C`：该版本的运行期缓存文件
 </FileTree>
 
-## 宿主必须注意
+## 宿主集成注意事项
 
-1. **放 `--arc-lib`、`--angle-path` 的目录必须可写。** 桥要在里面把 `.so` 改成「可执行 + 只读」（Android 的 W^X 限制：被加载的库不能带写位、必须有执行位）。目录只读时改不动，加载就可能失败。
-2. **换载荷要先删旧文件。** 被改成只读之后原地覆盖写不进去；arc 原生库、JRE 的库、`--angle-path` 那两份都这样。桥自己在 `-C` 里放的文件不用管，它按内容比对，不一样就重写。
-3. **一个进程只能有一个 JVM。** 第二次启动前必须让上一次的进程死掉，否则报 `UnsatisfiedLinkError: … already opened by ClassLoader 0x…`。宿主应在每次启动前清掉残留进程。
-4. **失败怎么呈现。** 参数错、Jar 缺失这类错误会同步报回宿主；之后的失败发生在游戏进程里，宿主收不到回调，只能看 `<游戏数据目录>/last_log.txt` 或占位界面的堆栈。
+1. `--arc-lib` 和 `--angle-path` 所在目录必须可写。受 Android W^X 限制，桥会将 `.so` 权限修改为可执行且只读；目录只读会导致权限修改和加载失败。
+2. 替换载荷前必须先删除旧文件。由于 `.so` 和 JRE 库已被设为只读，直接覆盖会写入失败。`-C` 目录下的缓存由桥按内容比对自动更新，无需手动处理。
+3. 同一进程内只能启动一个 JVM。再次启动前必须确保旧进程已退出，否则会抛出 `UnsatisfiedLinkError: … already opened by ClassLoader 0x…`。
+4. 参数错误或 Jar 缺失会同步返回给宿主；进入游戏进程后的异常没有回调，需通过 `<游戏数据目录>/last_log.txt` 或占位界面的堆栈排查。
 
 ## 常见问题
 
-### 点击启动后界面回来，什么都没发生
+### 点击启动后返回原界面，没有任何反应
 
-**原因**：组件工厂没被命中——占位 activity 的类名与清单条目、启动时用的类名不是逐字符相同。
+组件工厂未命中。检查占位 Activity 的类名、Manifest 清单声明和启动时传入的类名是否完全一致。
 
 ### 弹出堆栈界面
 
-**原因**：参数非法、Jar 缺失、ABI 不符……读堆栈第一行。
+通常是参数非法、Jar 缺失或 ABI 不匹配，查看堆栈第一行即可定位。
 
-### `failed to initialise the native bridge` / `is for EM_… instead of EM_…`
+### `failed to initialise the native bridge` 或 `is for EM_… instead of EM_…`
 
-**原因**：ABI 不一致——JRE、arc 原生库、`bridge.jar` 必须同为一种 ABI。
+JRE、arc 原生库与 `bridge.jar` 的 ABI 不一致。建议在载荷目录记录 ABI 元信息，启动前与设备 ABI 校验。
 
-**解决**：载荷里放一份 ABI 记录，启动前和设备自己报的 ABI 比一下。
+### 游戏能启动但缺少部分功能（例如无声音）
 
-### 游戏能跑，但少了功能（例如没有声音）
+缺少对应版本的 arc 原生库。根据游戏 Jar 的 `commitHash` 查询 `archash` 并补齐 `.so`。
 
-**原因**：该版本的 arc 原生库没取到，依赖原生实现的功能会缺失。
+### 日志仅显示 `failed to start the JVM` 和堆栈
 
-**解决**：按本体的 `commitHash` 查 `archash` 后补下对应的 `.so`。
+通常是因为未传 `--arc-lib`，或对应目录中没有 `.so` 文件。
 
-### 日志里只有 `failed to start the JVM` 和一段堆栈
+### 更新 arc 原生库 / JRE / ANGLE 后依然运行旧版本
 
-**原因**：多半是 `--arc-lib` 没给、或目录里没有 `.so`。
+旧文件已被设为只读导致覆盖失败，删除旧文件后再写入新文件即可。
 
-### 换了 arc 原生库 / JRE / ANGLE 之后跑的还是旧的
+### 日志位置
 
-**原因**：旧文件已被改成只读，覆盖没写进去。先删掉旧文件再放新的。
-
-### 日志在哪里
-
-一份 `<游戏数据目录>/last_log.txt`，每次启动清空一次，桥与游戏的输出都在里面（游戏设置里的「导出日志」读的也是它）。要在 logcat 里同时看，必须传 `--logcat`。
+桥与游戏的日志统一输出到 `<游戏数据目录>/last_log.txt`（每次启动清空，游戏内「导出日志」读取的也是该文件）。需要同步输出到 logcat 时请传入 `--logcat`。

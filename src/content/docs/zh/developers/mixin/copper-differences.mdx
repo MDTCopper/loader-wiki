@@ -5,147 +5,115 @@ description: Copper 使用的修改版 Mixin（MDTCopper/Mixin）与 Minecraft �
 
 import { Aside } from '@astrojs/starlight/components';
 
-Copper 使用的 Mixin 是 **SpongePowered Mixin 0.8.7 的修改版**（仓库：[MDTCopper/Mixin](https://github.com/MDTCopper/Mixin)），版本号 `0.2.x`。它去除了与 Minecraft 混淆及启动器耦合的部分，采用按容器作用域隔离的全局单引擎架构，调整了若干默认值，并扩展了 Java 17–27 支持。
+Copper 使用基于 SpongePowered Mixin 0.8.7 修改的 [MDTCopper/Mixin](https://github.com/MDTCopper/Mixin)（版本 `0.2.x`）。它移除了与 Minecraft 混淆及启动器绑定的部分，改为按容器作用域隔离的全局单引擎架构，调整了若干默认值，并将 Java 支持扩展到 17–27。
 
-<Aside type="caution" title="Minecraft 经验可以迁移，但差异必须知道">
-	如果你在 Minecraft（Fabric/Forge）里写过 Mixin，大部分经验可以直接迁移。但下面这些差异**必须知道**，否则可能踩坑。
-</Aside>
+如果你有 Minecraft（Fabric / Forge）的 Mixin 开发经验，大部分注解用法可以直接复用，但需要注意以下差异。
 
 ## 功能裁剪
 
-原版 Mixin 为了适配 Minecraft 的各种加载环境（Forge、Fabric/ModLauncher、旧版启动器），内置了大量平台服务。这些在 Mindustry 场景下**全部无用**，因此被删除：
+以下面向 Minecraft 启动器与混淆体系的组件已从 `MDTCopper/Mixin` 中移除：
 
-| 被删内容 | 用途 | 对 Copper 的影响 |
-| -------- | ---- | ---------------- |
-| Mojang 服务（`service.mojang.*`） | 旧版 Minecraft 启动器（LaunchWrapper）集成 | 无。Mindustry 不使用 LaunchWrapper |
-| ModLauncher 服务（`service.modlauncher.*`） | Fabric/Forge 的类加载服务集成 | 无 |
-| Forge/FML 平台代理 | Forge 专用平台 | 无 |
-| RuntimeDecompiler（Fernflower） | 导出时反编译 | 无（导出仍可用，见下文） |
-| 混淆与 Refmap 子系统（`RemapperChain`、`IRemapper`、`ReferenceMapper`、MCP/FG3 映射） | 官方混淆映射与 refmap 生成 | **Mindustry 不混淆，无需映射**；AP 亦不再依赖 Guava |
-| 旧版兼容壳与未使用服务（`src/legacy`、`IMixinConnector`、`IClassTracker`、`IMixinAuditTrail`、`LoggerAdapterJava`） | pre-0.8 兼容与 Minecraft 启动器钩子 | 无，由 `MixinEngineService` 与 `MixinScope` 统一接管 |
-| `module-info` 等 | Java 模块化 | 无 |
+| 被删内容 | 原用途 | 说明 |
+| -------- | ---- | ---- |
+| `service.mojang.*` | LaunchWrapper 集成 | Mindustry 不使用 LaunchWrapper |
+| `service.modlauncher.*` | ModLauncher 类加载集成 | 不适用 |
+| Forge/FML 平台代理 | Forge 平台适配 | 不适用 |
+| RuntimeDecompiler（Fernflower） | 导出时反编译 | 字节码导出仍可用，见下文 |
+| 混淆与 Refmap 子系统（`RemapperChain`、`IRemapper`、`ReferenceMapper`、MCP/FG3 映射） | 混淆映射与 refmap 生成 | Mindustry 无混淆；AP 也不再依赖 Guava |
+| 旧版兼容层与未使用服务（`src/legacy`、`IMixinConnector`、`IClassTracker`、`IMixinAuditTrail`、`LoggerAdapterJava`） | pre-0.8 兼容与启动器钩子 | 由 `MixinEngineService` 与 `MixinScope` 接管 |
+| `module-info` | Java 模块化描述 | 已移除 |
 
-**结论：** 面向 Minecraft 的配置项（`refmap`、混淆映射、`MixinPlatformAgent` 等）在 Copper 中不存在或无效，不要使用。
+所有面向 Minecraft 的配置项（`refmap`、混淆映射、`MixinPlatformAgent` 等）在 Copper 中均无效，不要在配置中使用。
 
-<Aside type="note" title="MixinAgent 被保留">
-	修改版保留了原版的 **MixinAgent（`tools.agent.*`）**，它服务于[调试模组](/zh/developers/cli/#调试模组)的类重定义与热交换：加载器 Jar 通过清单里的 `Launcher-Agent-Class` **自己**启动 agent，并把它交给 Mixin 的变换器，你不需要（也不应该）自己加 `-javaagent`。模组的正常加载与注入仍然走容器的类加载管线，与 agent 无关。
+<Aside type="note" title="MixinAgent 的用途">
+	修改版保留了 `MixinAgent`（`tools.agent.*`），仅用于[调试模组](/zh/developers/cli/#调试模组)时的类重定义与热交换。standalone 加载器通过 Manifest 中的 `Launcher-Agent-Class` 自动拉起 agent，无需手动添加 `-javaagent`。正常的模组加载与注入仍走容器的类加载管线。
 </Aside>
 
 ## 默认值调整
 
-原版 Mixin 的所有注解 `remap` 默认为 `true`（因为 Minecraft 有混淆）。**本项目把全部注解的 `remap` 默认值改为 `false`**：
+原版 Mixin 所有注解的 `remap` 默认值为 `true`。在 Copper 中，全部注解的 `remap` 默认改为 `false`：
 
 ```java
-@Mixin(value = Vars.class, remap = false)   // remap 可省略，默认就是 false
+@Mixin(Vars.class) // remap 默认为 false，无需显式指定
 public abstract class MyPatch { ... }
 ```
 
 涉及注解：`@Mixin`、`@Overwrite`、`@Shadow`、`@Accessor`、`@Invoker`、`@At`、`@Inject`、`@ModifyArg`、`@ModifyArgs`、`@ModifyConstant`、`@ModifyVariable`、`@Redirect`。
 
-**影响：**
-
-- 你**不需要**（也不应该）写 `remap = false`，省略即可；
-- **不要**把 `remap` 设为 `true`，没有映射表可查，会直接报错；
-- `refmap` 相关配置无需处理。
+不要把 `remap` 设为 `true`（没有映射表会导致报错），也无需配置 `refmap`。
 
 ## Java 版本支持扩展
 
-原版 Mixin 0.8.7 官方支持到 Java 21。本项目**扩展支持 Java 22–27**（Mixin 环境兼容级别 `JAVA_17` ~ `JAVA_27`）。上限不是"越新越好"，而是由**内置 ASM 能解析的类文件版本**钉死的：
+原版 Mixin 0.8.7 支持到 Java 21，`MDTCopper/Mixin` 扩展支持 `JAVA_17` 到 `JAVA_27`：
 
-- **最低兼容级别 `JAVA_17`**：加载器的 Mixin 服务把下限报成它。低于它，JVM 连加载器与 Mixin 的类文件都加载不了；
-- **上限来自 ASM**：Mixin 解析标准库类时读的是**运行中 JRE 的 modules**：解析 `java.lang.Object` 拿到的就是这份 JRE 里的那一份，类文件版本随本机 JDK 走。加载器当前带 ASM **9.10.1**，认到类文件主版本 **71，即 Java 27**；在 JDK 28 上读到主版本 72 的标准库类，ASM 直接抛 `Unsupported class file major version 72`。所以**换更新的 JDK 不会把上限抬高，只会踩到 ASM 的上限**，不存在无限向上兼容；
-- **兼容级别无需在配置 JSON 中声明**：遗留字段 `compatibilityLevel` 已从 Copper 的 Mixin 配置中移除。
+- 最低版本为 `JAVA_17`，低于 17 无法加载加载器与 Mixin 自身的类文件。
+- 上限取决于内置 ASM 能解析的类文件版本。Mixin 解析 `java.lang.Object` 等标准库类时会读取运行期 JRE 的 modules，类文件版本随本机 JDK 变化。当前内置 ASM `9.10.1` 最高支持主版本 71（Java 27），在 JDK 28 上运行会直接抛出 `Unsupported class file major version 72`。
+- 遗留的 `compatibilityLevel` 字段已从配置中移除，无需手动声明。
 
-这条上限同时也是加载器自己声明的 **Java 支持范围，即 17 到 27**。范围写在 `gradle.properties` 的 `javaVersionRange` 里，与同一份文件里的 `asmVersion` 配套维护：构建时连同版本号一起写进 Jar 内的 `version.properties`，供启动器与工具判断某个加载器版本该配哪版 Java（见[加载器命令行 · 准备](/zh/developers/cli/#准备)，报错现象见[启动报错 · Java 版本问题](/zh/developers/startup-errors/#java-版本问题)）。
+加载器在 `gradle.properties` 中同步维护 `javaVersionRange`（17–27）与 `asmVersion`，构建时写入 Jar 内的 `version.properties`，供启动器和工具校验运行环境（见[加载器命令行 · 准备](/zh/developers/cli/#准备)与[启动报错 · Java 版本问题](/zh/developers/startup-errors/#java-版本问题)）。
 
 ## 目标选择器默认值
 
-遗留的 `target` 字段已从 Copper 的 Mixin 配置中移除，运行环境默认固定为 `@env(DEFAULT)`。
+遗留的 `target` 字段已移除，运行环境默认固定为 `@env(DEFAULT)`。
 
 ## 内置 MixinExtras 与枚举扩展
 
-`MDTCopper/Mixin` 已将 **[MixinExtras](https://github.com/LlamaLad7/MixinExtras) `0.5.4`** 直接内置到运行时 JAR 与 `:processor` 中，模组**无需添加任何额外依赖**即可直接使用：
+`MDTCopper/Mixin` 在运行时 Jar 和 `:processor` 中直接内置了 [MixinExtras](https://github.com/LlamaLad7/MixinExtras) `0.5.4`，无需额外添加依赖即可使用 `@WrapOperation`、`@ModifyExpressionValue`、`@ModifyReturnValue`、`@WrapWithCondition`、`@ModifyReceiver`、`@WrapMethod`、`@Local`、`@Share` 等注解。多模组共存时应优先使用 MixinExtras 替代 `@Redirect` 和 `@Overwrite`。
 
-- `@WrapOperation`：包装方法调用、字段访问或 `new`，允许多模组链式叠加
-- `@ModifyExpressionValue`：修改表达式求值结果
-- `@ModifyReturnValue`：修改方法返回值
-- `@WrapWithCondition`：按条件跳过目标调用或字段写入
-- `@ModifyReceiver` / `@WrapMethod`：修改方法接收者或包裹整个方法体
-- `@Local` / `@Share`：捕获局部变量或在同方法多个注入点之间共享状态
-
-同时，不同于 Minecraft/Fabric 需要借助额外工具或加载器扩展，Copper Mixin **原生支持枚举扩展（Enum Extension）**：可以直接用 Java `enum` 编写 `@Mixin(TargetEnum.class)` 向现有枚举追加新常量，引擎会自动处理隐式 `@Shadow` 构造器并更新 `$VALUES`、`values()` 与 `valueOf()`（用法与注意事项见[注解参考 · 扩展枚举类](/zh/developers/mixin/reference/#扩展枚举类)）。
+同时，Copper Mixin 原生支持枚举扩展：可以直接用 Java `enum` 编写 `@Mixin(TargetEnum.class)` 向现有枚举追加常量，引擎会自动处理隐式 `@Shadow` 构造器并更新 `$VALUES`、`values()` 和 `valueOf()`，详见[注解参考 · 扩展枚举类](/zh/developers/mixin/reference/#扩展枚举类)。
 
 ## Pre-Mixin `ClassTweaker` 访问拓宽
 
-在 Minecraft 生态中，访问拓宽需要独立的配置文件（Fabric AccessWidener / Forge AccessTransformer）及加载器配合。Copper 将其统一收口到 Mixin V1 配置的 **`access` 节** 中：
+Copper 将访问拓宽整合到了 V1 Mixin 配置的 `access` 节中，不需要像 Fabric AccessWidener 或 Forge AccessTransformer 那样单独维护文件：
 
-- 支持 `accessible`（转为 `public`）、`extendable`（移除类/方法的 `final`）、`mutable`（移除字段的 `final`），并支持按端（`common`/`client`/`server`）分组；
-- 在 Mixin 注入**之前**通过 `MixinCoprocessorTweaker` 协处理器执行，确保 Mixin 类与模组代码都能看到拓宽后的成员；
-- **无版本过滤**：目标类/成员存在时自动应用，不存在时静默跳过；
-- 配合 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 插件时，编译期也会对目标依赖应用相同的 `access` 拓宽，无需再为单纯放宽可见性编写样板化的 `@Accessor` / `@Invoker`。
+- 支持 `accessible`（改为 `public`）、`extendable`（移除类/方法的 `final`）和 `mutable`（移除字段的 `final`），支持按 `common` / `client` / `server` 分端。
+- 在 Mixin 注入前通过 `MixinCoprocessorTweaker` 执行，确保 Mixin 类与模组代码都能访问拓宽后的成员。
+- 不做版本过滤，目标类或成员不存在时静默跳过。
+- 配合 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 时，编译期会同步应用 `access` 拓宽，单纯放宽可见性时无需再写样板化的 `@Accessor` / `@Invoker`。
 
 ## 命名空间隔离的 `constraints` 与 Token Provider
 
-SpongePowered Mixin 定义了 `constraints` 表达式与 `IEnvironmentTokenProvider` 接口，但在 Minecraft 中缺乏统一的全局 Token 与命名空间约定。Copper 在此基础上提供了一套开箱即用且互不冲突的机制：
+Copper 基于 SpongePowered Mixin 的 `constraints` 与 `IEnvironmentTokenProvider` 增加了命名空间机制：
 
-- **内置全局 `MixinTokenProvider`**：直接提供 `JAVA`、`GAME_NUMBER`、`GAME_BUILD` / `MINDUSTRY`、`LOADER`、`CLIENT` / `SERVER` 等运行时 Token；
-- **声明式命名空间 Provider**：模组只需在配置 JSON 的 `options.mixin.tokenProviders` 中列出实现类全限定名，加载器会自动挂载到**当前模组 ID 对应的命名空间**下；
-- **三种引用方式**：`TOKEN`（先查本模组命名空间，再回退全局）、`:TOKEN`（仅查全局内置，避免同名遮蔽）、`模组ID:TOKEN`（仅查指定模组命名空间）。
+- 内置全局 `MixinTokenProvider`，提供 `JAVA`、`GAME_NUMBER`、`GAME_BUILD` / `MINDUSTRY`、`LOADER`、`CLIENT` / `SERVER` 等 Token。
+- 在配置 JSON 的 `options.mixin.tokenProviders` 中注册实现类后，加载器会自动挂载到当前模组 ID 对应的命名空间下。
+- 引用语法支持 `TOKEN`（先查本模组，再回退全局）、`:TOKEN`（仅查全局内置）和 `模组ID:TOKEN`（查指定模组）。
 
-详见[注解参考 · 运行时约束](/zh/developers/mixin/reference/#运行时约束与-token-provider)。
+详见[注解参考 · 运行时约束与 Token Provider](/zh/developers/mixin/reference/#运行时约束与-token-provider)。
 
 ## 调试导出
 
-配合 `--mixin-flag DEBUG_EXPORT` 使用，Mixin 引擎会把变换后的类文件导出到工作目录下的 `.mixin.out/class/<容器id>/` 目录中（避免不同容器的同名类互相覆盖，映射规则见[命名与映射](/zh/developers/naming/#文件与目录)）（见[入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)）。
+传入 `--mixin-flag DEBUG_EXPORT` 后，变换后的类文件会导出到工作目录下的 `.mixin.out/class/<容器id>/`，按容器分目录存放以避免同名类覆盖（目录映射见[命名与映射](/zh/developers/naming/#文件与目录)，调试说明见[入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)）。
 
-## 服务提供方式与容器级 `MixinScope`
+## 服务注册与容器级 `MixinScope`
 
-原版 Mixin 通过扫描 classpath 发现服务。本项目实现了一套**自有的 Mixin 服务**（`copper.loader.mixin.MixinEngineService`），通过 `META-INF/services` 注册：
+Copper 通过 `META-INF/services` 注册自有服务 `copper.loader.mixin.MixinEngineService`：
 
-- **字节码来源**：不是文件系统，而是加载器的容器系统（按容器解析目标类的字节码）；
-- **配置来源**：Mixin 配置在内存中提供（`copper://<目标容器id>/<来源容器id>.json`），不会去磁盘扫描 `mixins.json`；
-- **全局单引擎 + 容器级 `MixinScope`**：全局仅运行一个 `MixinEngine` 实例，但每个目标容器（`mindustry` 或任意已安装模组）拥有独立的 `MixinScope`，隔离各自的 `ClassInfo` 缓存、配置集合与转换流程；
-- **扩展包隔离（`ExtensionClassLoader`）**：`IMixinConfigPlugin`、`IEnvironmentTokenProvider` 等变换期扩展类须声明在 `copper.mod.json` 的 `extensions` 中，由容器专属的 `ExtensionClassLoader`（`<id>:ext`）在 Mixin 管线之外加载（详见[扩展包](/zh/developers/extensions/)）；
-- 全局属性服务：`MixinEngineGlobalPropertyService`。
+- 字节码按容器从加载器容器系统读取，不直接扫描磁盘 classpath。
+- 配置通过内存 URI `copper://<目标容器id>/<来源容器id>.json` 提供，不扫描 Jar 根目录的 `mixins.json`（一切以 `copper.mod.json` 和 `assets/copper/` 下的 V1 配置为准，见[配置 JSON 详解](/zh/developers/mixin/config/)）。
+- 全局仅运行一个 `MixinEngine`，每个目标容器（`mindustry` 或已安装模组）拥有独立的 `MixinScope`，隔离各自的 `ClassInfo` 缓存、配置集合与变换流程。同一目标容器内的注入顺序由 `options.mixin.configPriority` / `mixinPriority` 与登记顺序决定。
+- `IMixinConfigPlugin`、`IEnvironmentTokenProvider` 等变换期扩展类须声明在 `copper.mod.json` 的 `extensions` 中，由独立的 `ExtensionClassLoader`（`<id>:ext`）在 Mixin 管线之外加载（见[扩展包](/zh/developers/extensions/)）。
 
-**对模组作者的影响：**
+## 构建插件：Smelter 与 Fabric Loom
 
-- 不要在 Jar 里放原版风格的 `mixins.json`（不会生效），一切以 `copper.mod.json` + `assets/copper/` 下的统一 V1 配置为准（见[配置 JSON 详解](/zh/developers/mixin/config/)）；
-- 不同目标容器的注入互不干扰；同一目标容器内，注入顺序由配置优先级（`options.mixin.configPriority` / `mixinPriority`）与登记顺序决定。
+[`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 承担类似于 Fabric Loom 的职责，但由于 Mindustry 没有混淆映射，配置更轻量：自动引入适配 `remap = false` 且内置 MixinExtras `0.5.4` 的 `:processor`、在编译期应用 `access` 拓宽、自动扫描源码与依赖 JAR 中的 `@Mixin` 接口注入，并提供带全局缓存与 JBR 热交换检测的 `runClient` / `runServer` 任务。
 
-## 构建插件协作：`io.github.mdtcopper.smelter` 与 Fabric Loom
-
-在 Fabric 开发中，开发者依赖 **Fabric Loom** 完成反混淆映射、AccessWidener 应用、接口注入、注解处理器配置和运行调试。在 Copper 中，对应的角色由官方 Gradle 插件 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 承担（但更轻量，因为没有混淆与映射步骤）：
-
-- **注解处理器**：自动配置适配 `remap = false` 且内置 MixinExtras `0.5.4` 的 `:processor`，无需手写 `annotationProcessor` 依赖；
-- **编译期 `access` 拓宽**：自动读取配置 JSON 的 `access` 节并在编译期对游戏/依赖类生效；
-- **自动接口注入**：编译期自动扫描模组 `@Mixin` 源码的 `implements` 接口以及依赖 JAR 的 Mixin 字节码并织入目标类；
-- **运行与热交换**：提供 `runClient` / `runServer` 任务，共享 `$GRADLE_USER_HOME/caches/smelter/` 缓存并自动检测 JetBrains Runtime 开启增强热交换。
-
-## 与 Minecraft Mixin 差异速查
+## 差异速查
 
 | 项目 | Minecraft（Sponge / Fabric + Loom） | Copper（`MDTCopper/Mixin` + `smelter`） |
 | ---- | ------------------------------------ | ---------------------------------------- |
-| 配置文件位置 | `mixins.json`（任意位置，classpath 扫描） | `assets/copper/<任意名>.json`（由 `copper.mod.json` 引用，内存 `copper://` 提供） |
+| 配置文件位置 | `mixins.json`（classpath 扫描） | `assets/copper/<任意名>.json`（由 `copper.mod.json` 引用，内存 `copper://` 提供） |
 | 配置格式 | 纯 Mixin JSON | 统一 V1 封装 `{ "version": 1, "config": { ... } }` |
-| 遗留字段 | `refmap`、`minVersion`、`compatibilityLevel`、`target`、`parent` 等 | **已移除**，使用 `options.mixin` / `options.access` |
-| 混淆映射 | 需要 `refmap`，注解默认 `remap = true` | 无混淆、无 `refmap`，全部注解默认 `remap = false` |
-| 运行时隔离 | 单一全局 Mixin 环境 | 全局单引擎 + 容器级 `MixinScope`（独立 `ClassInfo` 与转换上下文） |
-| 插件与扩展类加载 | 与游戏/模组共享同一类加载器 | `extensions` + 独立 `ExtensionClassLoader`（脱离 Mixin 管线，详见[扩展包](/zh/developers/extensions/)） |
+| 遗留字段 | `refmap`、`minVersion`、`compatibilityLevel`、`target`、`parent` 等 | 已移除，使用 `options.mixin` / `options.access` |
+| 混淆映射 | 需要 `refmap`，注解默认 `remap = true` | 无混淆、无 `refmap`，注解默认 `remap = false` |
+| 运行时隔离 | 单一全局 Mixin 环境 | 全局单引擎 + 容器级 `MixinScope` |
+| 扩展类加载 | 与游戏/模组共享类加载器 | `extensions` + 独立 `ExtensionClassLoader` |
 | `mixins` 字段 | 类名数组 | 扁平数组、版本过滤对象或按端（`common`/`client`/`server`）划分 |
-| 访问拓宽 | 独立文件与工具（AccessWidener / AT） | 内置 Pre-Mixin `ClassTweaker`（统一配置 `access` 节，无版本过滤，缺失静默跳过） |
-| 接口注入 | 在 `fabric.mod.json` 的 `custom.loom:injected_interfaces` 声明 | `io.github.mdtcopper.smelter` 编译期自动扫描 `@Mixin` + `implements` 并自动织入 |
+| 访问拓宽 | 独立文件（AccessWidener / AT） | 内置 Pre-Mixin `ClassTweaker`（统一配置 `access` 节） |
+| 接口注入 | 在 `fabric.mod.json` 的 `custom.loom:injected_interfaces` 声明 | `smelter` 编译期自动扫描 `@Mixin` + `implements` |
 | MixinExtras | 需自行引入依赖 | 内置 `0.5.4`（运行时 + `:processor`） |
-| 枚举扩展 | 无原生支持（需第三方工具/加载器扩展） | 原生支持直接用 `enum` 编写 `@Mixin` |
-| `constraints` Token | 需自行注册且无统一命名空间 | 内置 `MixinTokenProvider` + `options.mixin.tokenProviders` 命名空间隔离 |
+| 枚举扩展 | 无原生支持 | 原生支持直接用 `enum` 编写 `@Mixin` |
+| `constraints` Token | 需自行注册且无命名空间 | 内置 `MixinTokenProvider` + `options.mixin.tokenProviders` 命名空间隔离 |
 | Java 支持 | Java 21（原版 0.8.7） | Java 17–27（ASM `9.10.1`） |
-| Java agent | 需手动配置 `-javaagent` | 加载器自行启动（`Launcher-Agent-Class`），仅用于[调试模组](/zh/developers/cli/#调试模组) |
+| Java agent | 需手动配置 `-javaagent` | 加载器自行启动（`Launcher-Agent-Class`），仅用于调试 |
 | 构建插件 | Fabric Loom | [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) |
-
-## 实用建议
-
-1. **面向版本与端侧写注入**：游戏版本变化大（正式版/BE 版本号体系不同），尽量用[版本过滤与端划分](/zh/developers/mixin/config/)拆分注入分支，而不是硬编码某个版本的行为；
-2. **优先 MixinExtras，少用 `@Redirect` / `@Overwrite`**：多模组共存时 `@WrapOperation`、`@ModifyExpressionValue`、`@ModifyReturnValue` 等兼容性远好于 `@Redirect`；
-3. **单纯放宽可见性优先 `access` + `smelter`**：比编写样板化的 `@Accessor` / `@Invoker` 更简洁；
-4. **别写 `remap` 也别抄遗留字段**：`remap` 默认就是 `false`，且不要把 `refmap`、`compatibilityLevel`、`minVersion` 等遗留键带进 Copper 配置；
-5. **调试靠日志、导出与 Smelter**：`-d` / `--verbose`、`--mixin-flag DEBUG_EXPORT`（见[入门教程](/zh/developers/mixin/intro/#调试技巧)），以及 `runClient` / `runServer`（见[快速开始](/zh/developers/getting-started/#调试)）。

@@ -5,79 +5,72 @@ description: 用官方模板搭起 Copper 模组项目，构建、安装并在 I
 
 import { Steps, Aside, FileTree } from '@astrojs/starlight/components';
 
-本页从官方模板 [mod-template](https://github.com/MDTCopper/mod-template) 起步：把模板改成你自己的模组，构建出 Jar，最后在 IDEA 里直接断点调试。**不用从零手写工程**：构建脚本、示例主类与 Mixin、调试用的运行配置，模板里都配好了。
+本页以官方模板 [mod-template](https://github.com/MDTCopper/mod-template) 为例，演示如何创建、构建并在 IntelliJ IDEA 中调试一个 Copper 模组。
 
 ## 环境要求
 
-<Aside type="note" title="目前的 Java 支持范围是 17 到 27">
-	加载器**只支持 Java 17 到 27**。低于 17 会直接抛出 `UnsupportedClassVersionError` 起不来；高于 27 也不行，Mixin 解析标准库类时读的是运行中 JRE 的 modules，字节码版本随本机 JDK 走，而加载器内置的 ASM 只认到 Java 27 的类文件版本。这个范围写在 loader 仓库 `gradle.properties` 的 `javaVersionRange` 里，构建时连同版本号一起写进 Jar 内的 `version.properties`，随版本发布。
-</Aside>
-
 | 项目 | 要求 |
 | ---- | ---- |
-| JDK | **17–27**。**Mindustry v9 起要求 Java 25**，所以配 v9 的 `gameVersion` 调试时，请用 25 到 27 之间的 JDK（见[加载器命令行 · 准备](/zh/developers/cli/#准备)） |
-| 游戏 | 加载器支持官方发行版 **146 – 160.9** 或 BE 构建号 **24369 – 27928**（v9 将在第一个 v9 正式版发布后再适配，见[版本、依赖与冲突](/zh/developers/versions/#加载器支持的游戏版本)），模板默认的 `gameVersion` 已满足 |
-| 网络 | 首次构建要从 jitpack 拉取加载器与 Mixin 依赖；调试时还要下载加载器 Jar 与游戏 Jar |
+| JDK | 17–27。Mindustry v9 起要求 Java 25，调试 v9 时请使用 25–27（见[加载器命令行 · 准备](/zh/developers/cli/#准备)） |
+| 游戏 | 官方发行版 `146 – 160.9` 或 BE 构建号 `24369 – 27928`（v9 将在首个正式版发布后适配，见[加载器支持的游戏版本](/zh/developers/versions/#加载器支持的游戏版本)） |
+| 网络 | 首次构建需要从 JitPack 拉取依赖，调试运行需要下载加载器和游戏 Jar |
+
+<Aside type="note" title="Java 版本上限说明">
+	加载器仅支持 Java 17 到 27。低于 17 会抛出 `UnsupportedClassVersionError`；高于 27 时，Mixin 会读取运行期 JRE 的标准库字节码，超出内置 ASM 支持的类文件版本上限。
+</Aside>
 
 ## 获取模板
 
 <Steps>
-1. **拿一份模板。** 在仓库页面点 **Code → Download ZIP**，或者直接克隆：
+1. 在仓库页面下载 ZIP，或直接克隆模板：
 
 	```bash
 	git clone https://github.com/MDTCopper/mod-template.git my-mod
 	```
 
-2. **用 IDEA 打开**项目根目录，按提示以 **Gradle 项目**导入。模板自带 Gradle wrapper（`gradlew`、`gradlew.bat` 与 `gradle/wrapper/`），本机不装 Gradle 也能构建。
-
-3. **改掉示例的身份**，让加载器把它当成你的模组：见[从示例改起](#从示例改起)。
+2. 在 IntelliJ IDEA 中以 Gradle 项目打开根目录。模板自带 Gradle Wrapper（`gradlew` / `gradlew.bat`），无需在本机单独安装 Gradle。
+3. 按下文修改模板中的示例标识与包名。
 </Steps>
 
 ## 项目结构
 
-克隆下来的模板长这样：
-
 <FileTree>
 - my-mod/
-	- build.gradle — 使用 `io.github.mdtcopper.smelter` 插件声明版本、依赖与运行参数
-	- settings.gradle — 根项目名，决定产物 Jar 的文件名
+	- build.gradle — 使用 `io.github.mdtcopper.smelter` 插件配置版本与依赖
+	- settings.gradle — 根项目名，决定产物 Jar 文件名
 	- copper.mod.json — 模组元数据（必填；HJSON 写法为 copper.mod.hjson）
 	- icon.png — 模组图标（可选）
-	- gradlew / gradlew.bat — Gradle wrapper
+	- gradlew / gradlew.bat — Gradle Wrapper
 	- res/
-		- assets/  — 原版资源：游戏按原版规则加载
+		- assets/  — 原版资源目录
 			- bundles/
 			- sprites/
-			- copper/  — Copper 资源
+			- copper/  — Copper 专用资源
 				- mixins/
-					- mindustry.json — Mixin 配置（可选，见 Mixin 专题）
+					- mindustry.json — Mixin 配置（可选）
 	- src/
 		- example/examplemod/
 			- ExampleMod.java — 主类，继承 CopperMod
 			- patch/impl/
-				- MyPatch.java — Mixin 类（可选）
+				- MyPatch.java — 示例 Mixin（可选）
 </FileTree>
 
-`icon.png` 是**可选**的：没有它模组照常加载，只是不会显示模组图标。
+与 Mindustry 原版模板的主要区别：
 
-与 Mindustry 官方模板的差异：
+- 元数据文件改为 `copper.mod.json`（或 `copper.mod.hjson`），格式与原版 `mod.hjson` 不同，详见[模组元数据](/zh/developers/mod-meta/)。
+- 主类继承 `CopperMod`，详见[主类与生命周期](/zh/developers/main-class/)。
+- `assets/` 会挂载为原版 `LoadedMod` 的资源根（存放 `bundles/`、`sprites/`、`content/` 等），Copper 自己的资源（如 Mixin 配置）放在 `assets/copper/` 下，详见[资源文件](/zh/developers/data/#资源文件)。
 
-- 元数据文件是 **`copper.mod.json`**（HJSON 写法则是 **`copper.mod.hjson`**），且格式与原版的 `mod.hjson` **完全不同**（见[模组元数据](/zh/developers/mod-meta/)）；
-- 主类需要继承 **`CopperMod`**（见[主类与生命周期](/zh/developers/main-class/)）；
-- 资源布局上，`assets/` 会被挂载为原版 `LoadedMod` 的资源根，因此原版模组资源（`bundles/`、`sprites/`、`content/` 等）放在 `assets/` 下，而 Copper 自己的资源（Mixin 配置等）放在 `assets/copper/` 下，两者互不干扰（详见[数据、设置与本地化 · 资源文件](/zh/developers/data/#资源文件)）。
+## 修改模板信息
 
-## 从示例改起
+| 位置 | 说明 |
+| ---- | ---- |
+| `settings.gradle` 的 `rootProject.name` | 决定产物 Jar 文件名 |
+| `copper.mod.json` 的 `id` / `name` / `author` / `version` / `main` | `id` 格式为 `作者:模组名`，`main` 为主类全限定名 |
+| `src/` 下的包路径与类名 | 修改后需同步更新 `copper.mod.json` 中的 `main` |
+| `res/assets/copper/mixins/mindustry.json` 的 `package` | 与 Mixin 类所在包一致（仅配置 `access` 时可省略） |
 
-模板里的一切都是示例，挨个换成自己的就行：
-
-| 改哪里 | 说明 |
-| ------ | ---- |
-| `settings.gradle` 的 `rootProject.name` | 只影响产物文件名，改成模组名即可 |
-| `copper.mod.json` 的 `id` / `name` / `author` / `version` / `main` | `id` 是模组标识，形如 `作者:模组名`；`main` 是主类的全限定名（见[模组元数据](/zh/developers/mod-meta/)） |
-| `src/` 下的目录与类名 | 目录结构就是包名，改完记得同步 `copper.mod.json` 的 `main` |
-| `res/assets/copper/mixins/mindustry.json` 的 `package` | Mixin 类所在的包，必须与源码一致（仅包含 `access` 时可省略，见[配置 JSON 详解](/zh/developers/mixin/config/)） |
-
-模板的主类就是一个能跑的最小模组：
+模板中的最小主类如下：
 
 ```java
 package example.examplemod;
@@ -95,11 +88,11 @@ public class ExampleMod extends CopperMod {
 }
 ```
 
-`registerPackets()` 之类的扩展方法都是可选的，用不到就删掉（见[主类与生命周期](/zh/developers/main-class/)）。`MyPatch` 是往 `Vars::finishLaunch` 注入一行日志的示例 Mixin：删掉它的同时，要一并删掉 `copper.mod.json` 里的 `mixins` 和 `res/assets/copper/mixins/`。
+`registerPackets()` 等扩展方法均为可选，不需要可直接删除。模板自带的 `MyPatch` 仅在 `Vars::finishLaunch` 输出一条日志；如果不需要 Mixin，删除该类时需同步移除 `copper.mod.json` 中的 `mixins` 字段和 `res/assets/copper/mixins/` 目录。
 
-## io.github.mdtcopper.smelter 构建配置
+## 构建配置（Smelter）
 
-Copper 提供官方 Gradle 插件 [smelter](https://github.com/MDTCopper/smelter)（插件 ID：`io.github.mdtcopper.smelter`），取代了以往手动编写的 `build.gradle` 样板代码、手动查询 `mixinVersion`、`downloadLoader`/`downloadMindustry`/`prepareDebug` 任务以及硬编码的 `.run/*.run.xml` 运行配置。完整 DSL 属性、任务、依赖配置与缓存机制见 [Smelter 构建插件](/zh/developers/smelter/)。
+模板使用官方 Gradle 插件 [Smelter](https://github.com/MDTCopper/smelter)（`io.github.mdtcopper.smelter`）管理 Mindustry、Arc、Copper Loader 和 Mixin 依赖，并在编译期自动执行 `access` 拓宽与 Mixin 接口注入。
 
 ```groovy
 // settings.gradle
@@ -132,113 +125,72 @@ smelter {
 }
 ```
 
-### `smelter` DSL 选项
-
-| 属性 | 说明 |
-| ---- | ---- |
-| `gameVersion` | 目标游戏版本（例如 `'v160.9'`），决定编译 API 与调试运行的游戏 Jar |
-| `loaderVersion` | Copper 加载器发行 tag（例如 `'0.2.0'`）或 commit hash；不要写 `snapshot` 或 `-SNAPSHOT` |
-| `mixinVersion` | 可选，手动覆盖 `MDTCopper/Mixin` 版本（例如 `'0.2.5'`）；默认情况下 `smelter` 会自动从 `loaderVersion`（`loader:core` 的依赖图）解析绑定的 `Mixin` 版本，且内置 **MixinExtras `0.5.4`**，无需额外依赖 |
-| `includeArc` | 可选，是否自动引入 Arc 依赖 |
-| `runDir` | 可选，调试运行工作目录（默认为项目根目录下的独立数据目录） |
-| `jvmArgs` | 可选，传递给调试 JVM 的额外参数 |
-| `gameArgs` | 可选，传递给 Mindustry 进程的额外参数 |
-| `autoHotSwap` | 可选，是否自动检测 JetBrains Runtime 并追加 `-XX:+AllowEnhancedClassRedefinition` |
-| `modMetaFile` | 可选，自定义模组元数据文件路径（默认查找 `copper.mod.json` / `copper.mod.hjson`） |
-| `enforceVisibility` | 可选，默认 `true`；编译期按 `exports` / `imports` 裁剪 `modCompileOnly` 依赖的不可见类 |
-
-### 依赖配置
-
-除了标准 `compileOnly` / `implementation` 外，Smelter 提供两个专用配置：
-
-| 配置 | 作用 |
-| ---- | ---- |
-| `modCompileOnly` | 声明依赖的其他 **Copper 模组或原版 Mindustry 模组**（仅编译期）；两者均可在编译期和运行时作为 Mixin 与 `access` 拓宽的目标，会自动参与编译期 `access` 拓宽与 Mixin 接口注入扫描 |
-| `smelterInclude` | 声明需要打进产物 Jar 内的运行时依赖库 |
-
-### 自动编译期接口注入
-
-Smelter 会自动扫描模组自身的 Mixin 源码（`@Mixin` + `implements`）以及 `modCompileOnly` 依赖 JAR 中的 Mixin 字节码，在编译期完成接口注入与访问拓宽。
-
-### 内置任务
-
-| 任务 | 作用 |
-| ---- | ---- |
-| `runClient` | 使用全局缓存 `$GRADLE_USER_HOME/caches/smelter/` 启动客户端调试 |
-| `runServer` | 使用全局缓存 `$GRADLE_USER_HOME/caches/smelter/` 启动无头服务端调试 |
-| `transformTweakedClasspath` | 应用 `access` 拓宽与自动 Mixin 接口注入并生成转换后的编译类路径 |
-| `validateCopperMod` | 校验模组元数据与 Mixin 配置 |
-| `auditMixins` | 以 `--mixin-audit` 无窗口审计所有已注册 Mixin，适合 CI 使用 |
-
-<Aside type="note" title="全局缓存与版本切换">
-	`runClient` / `runServer` 会把下载的加载器与游戏 Jar 缓存在 `$GRADLE_USER_HOME/caches/smelter/` 下，多个模组项目共享缓存；修改 `loaderVersion` 或 `gameVersion` 后直接重新运行即可，无需手动删除 `loader.jar` / `game.jar`。
-</Aside>
+完整的 DSL 选项（`mixinVersion`、`runDir`、`jvmArgs`、`gameArgs`、`enforceVisibility` 等）、专用依赖配置（`modCompileOnly`、`smelterInclude`）和内置任务见 [Smelter 构建插件](/zh/developers/smelter/)。
 
 ## 构建与安装
 
 <Steps>
-1. **构建 Jar。** 在项目根目录执行：
+1. 在项目根目录执行构建（Windows 使用 `gradlew.bat`）：
 
 	```bash
 	./gradlew jar
 	```
 
-	Windows 用 `gradlew.bat jar`。如需一并校验元数据与 Mixin 配置，可执行 `./gradlew validateCopperMod`。产物是 `build/libs/<根项目名>.jar`。
+	产物位于 `build/libs/<根项目名>.jar`。如需单独校验元数据与 Mixin 配置，可执行 `./gradlew validateCopperMod`。
 
-2. **放入模组文件夹。** 把 Jar 复制到 `<数据目录>/copper/mods/`（见[使用桌面版 · 模组放在哪里](/zh/players/desktop/#模组放在哪里)）。文件名随便取，加载器按 Jar 里的元数据认模组，与文件名无关。
+2. 将生成的 Jar 复制到 `<数据目录>/copper/mods/`（目录位置见[使用桌面版 · 模组放在哪里](/zh/players/desktop/#模组放在哪里)）。加载器根据 Jar 内的元数据识别模组，不依赖文件名。
 
-3. **启动验证。** 启动游戏，日志里会列出加载到的模组。只放了一个模组时是：
+3. 启动游戏并检查日志。只安装了一个模组时，日志应包含：
 
 	```
 	Found 2 mods.
 	```
 
-	除了你的模组，另一个是加载器的核心模组。数量比预期少，通常是文件没放进上面那个文件夹。
+	另一个是加载器自带的核心模组。若数量少于预期，检查文件是否放对了目录。
 </Steps>
 
 ## 调试
 
-使用 `io.github.mdtcopper.smelter` 后，无需硬编码 `.run/*.run.xml` 配置文件，直接通过 Gradle 任务即可启动客户端或服务端调试：
+使用 Smelter 时，可以直接通过 Gradle 任务启动客户端或服务端调试：
 
 ```bash
-./gradlew runClient   # 启动客户端
-./gradlew runServer   # 启动服务端
+./gradlew runClient   # 客户端
+./gradlew runServer   # 无头服务端
 ```
 
-在 IDEA 的 Gradle 工具窗口中直接右键 `runClient` / `runServer` 选择 **Debug** 即可断点调试。
+在 IDEA 的 Gradle 面板中右键 `runClient` 或 `runServer` 并选择 **Debug** 即可断点调试。
 
 <Steps>
-1. **打断点。** 在 `src/` 里的模组代码上点一下断点。
-2. **以 Debug 方式运行 `runClient`（或 `runServer`）。** 首次运行会下载对应版本的加载器与游戏 Jar 到 `$GRADLE_USER_HOME/caches/smelter/`，随后自动启动游戏并挂载调试类路径。
-3. **改完再编译。** 改动后按 `Ctrl+F9` 重新编译，IDEA 提示 **Reload changed classes** 时确认，游戏里跑的立刻就是新代码，不用重启游戏，也不用重新打包。
+1. 在 `src/` 下的代码中打好断点。
+2. 以 Debug 模式运行 `runClient`（或 `runServer`）。首次运行会将对应版本的加载器与游戏 Jar 下载到全局缓存 `$GRADLE_USER_HOME/caches/smelter/`，多个项目共用该缓存。
+3. 修改代码后按 `Ctrl+F9` 重新编译，在 IDEA 提示 **Reload changed classes** 时确认，改动会立即热更新到运行中的游戏。
 </Steps>
 
-几个要点：
+调试时的注意事项：
 
-- **用的是独立数据目录。** 默认通过 `runDir` 隔离存档与模组，调试不会碰你平时玩的数据目录；
-- **编译输出优先于 Jar。** Smelter 自动向加载器传递 `--mod-debug-jar` 与 `--mod-debug-classpath`，代码改完必须**重新编译**才生效；修改 `copper.mod.json` 或 `res/` 下的 Mixin 配置后需重新运行任务；
-- **JDK 版本。** 加载器支持 Java **17–27**（Mindustry v9 起要求 Java 25，见[环境要求](#环境要求)）；
-- **看 Mixin 的注入过程。** 在 `smelter { gameArgs = ['-d'] }`（或 `'--verbose'`）中开启调试日志（见[Mixin 入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)）；
-- 如果需要手动拼命令行运行加载器 Jar，各参数含义见[加载器命令行](/zh/developers/cli/)。
+- 调试默认使用 `runDir` 指定的独立数据目录（默认为项目下的 `.mindustry`），不会影响平时游玩的数据目录。
+- Smelter 会向加载器传递 `--mod-debug-jar` 与 `--mod-debug-classpath`，编译输出优先于 Jar。修改 Java 代码后需重新编译；修改 `copper.mod.json` 或 Mixin 配置后需重新运行任务。
+- 需要查看 Mixin 注入日志时，可在 `build.gradle` 中配置 `smelter { gameArgs = ['-d'] }`（或 `'--verbose'`），详见[Mixin 入门教程 · 调试技巧](/zh/developers/mixin/intro/#调试技巧)。
+- 如需手动拼命令行启动加载器，见[加载器命令行](/zh/developers/cli/)。
 
 ### 增强热交换
 
-普通 JDK 的热交换默认只能修改方法体。换成 [JetBrains Runtime](https://github.com/JetBrains/JetBrainsRuntime)（JBR）后，内置的 [DCEVM](https://ssw.jku.at/dcevm/) 支持在不重启游戏的情况下**增删方法、增删字段、改方法签名、增删内部类**。
+标准 JDK 的热交换只能修改方法体。改用 [JetBrains Runtime](https://github.com/JetBrains/JetBrainsRuntime)（JBR）后，内置的 [DCEVM](https://ssw.jku.at/dcevm/) 允许在不重启游戏的情况下增删方法、增删字段、修改方法签名和增删内部类。
 
-Smelter 默认会**自动检测 JetBrains Runtime** 并在需要时自动追加 `-XX:+AllowEnhancedClassRedefinition`（也可通过 `smelter { autoHotSwap = false }` 关闭）：
+Smelter 默认会自动检测 JetBrains Runtime 并追加 `-XX:+AllowEnhancedClassRedefinition`（可通过 `smelter { autoHotSwap = false }` 关闭）：
 
 <Steps>
-1. **将运行 JDK 切换为 JBR。** 在 Project Structure → SDKs 里添加 JetBrains Runtime（新版 IDEA 的 **Download JDK** 列表里直接有，也可以指向 IDEA 安装目录下的 `jbr`），并设为项目的 Gradle JVM。
-2. **启动调试。** 运行 `runClient` / `runServer`，Smelter 会自动注入 `-XX:+AllowEnhancedClassRedefinition`。
-3. **照旧重新编译。** 按 `Ctrl+F9` 并确认 **Reload changed classes**，增删的方法与字段也会一起生效。
+1. 在 IDEA 的 Project Structure → SDKs 中添加 JetBrains Runtime（可直接从 Download JDK 下载，或指向 IDEA 安装目录下的 `jbr`），并将其设为项目的 Gradle JVM。
+2. 以 Debug 模式运行 `runClient` 或 `runServer`。
+3. 修改代码后按 `Ctrl+F9` 并确认 **Reload changed classes**。
 </Steps>
 
-<Aside type="note" title="配置类的东西仍要重启">
-	增强重定义管的是类的结构，不管配置：修改 `copper.mod.json` 或 `res/` 下的 Mixin 配置后仍需重新运行 `runClient` / `runServer`。
+<Aside type="note" title="配置改动仍需重启">
+	增强热交换只针对类结构生效。修改 `copper.mod.json` 或 `res/` 下的 Mixin 配置后，仍需重新运行 `runClient` / `runServer`。
 </Aside>
 
 ## 下一步
 
-- 完整掌握元数据语法：[模组元数据](/zh/developers/mod-meta/)
-- 了解主类的全部能力：[主类与生命周期](/zh/developers/main-class/)
-- 为模组添加第一个 Mixin：[Mixin 入门教程](/zh/developers/mixin/intro/)
+- [模组元数据](/zh/developers/mod-meta/)：了解 `copper.mod.json` 的完整字段
+- [主类与生命周期](/zh/developers/main-class/)：了解 `CopperMod` 与初始化流程
+- [Mixin 入门教程](/zh/developers/mixin/intro/)：编写第一个 Mixin

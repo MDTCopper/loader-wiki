@@ -5,13 +5,13 @@ description: 通过 copper.mod.json 的 extensions 与 ExtensionClassLoader 隔�
 
 import { Aside } from '@astrojs/starlight/components';
 
-在 Copper 中，Mixin 配置插件（`IMixinConfigPlugin`）、自定义 `IEnvironmentTokenProvider`、自定义 `InjectionPoint`、`ITargetSelectorDynamic` 与 `IMixinErrorHandler` 都在**字节码变换期间**被引擎加载和实例化。如果把它们和普通模组代码混在同一个容器类加载器中，可能触发重入的 Mixin 变换，或意外提前加载尚未完成变换的游戏类与模组类。
+`IMixinConfigPlugin`、`IEnvironmentTokenProvider`、自定义 `InjectionPoint`、`ITargetSelectorDynamic` 与 `IMixinErrorHandler` 均在字节码变换阶段由 Mixin 引擎加载和实例化。如果与普通模组代码混在同一个类加载器中，可能引发重入变换或提前加载尚未变换的游戏类。
 
-为此，Copper 为每个 `MixinContainer` 提供了独立的 **`ExtensionClassLoader`**（命名为 `<容器id>:ext`），专门加载在 `copper.mod.json` 的 `extensions` 数组中声明的扩展包。
+因此，每个 `MixinContainer` 都配备了独立的 `ExtensionClassLoader`（命名为 `<容器id>:ext`），专门用于加载 `copper.mod.json` 中 `extensions` 声明的包。
 
 ## 声明 `extensions`
 
-在 `copper.mod.json`（或 `copper.mod.hjson`）的 `meta` 下添加 `extensions` 数组，列出包含扩展类的包名：
+在 `copper.mod.json`（或 `copper.mod.hjson`）的 `meta` 下添加 `extensions` 数组：
 
 ```json
 {
@@ -32,32 +32,32 @@ import { Aside } from '@astrojs/starlight/components';
 }
 ```
 
-### 包名与匹配规则
+匹配规则：
 
-- **包含子包**：声明 `"example.examplemod.ext"` 后，`example.examplemod.ext.MyPlugin` 以及 `example.examplemod.ext.tokens.CompatTokens` 等所有子包下的类都会归入扩展包；
-- **精确包名，不使用通配符**：加载器会自动去掉末尾的 `.`，但**禁止**包含空白字符、斜杠 `/` 或通配符 `*`，否则启动时报 `invalid extension package in mod <id>`；
-- **独立子包存放**：请将扩展类放在专用子包（如 `*.ext` 或 `*.mixinext`），**不要**把整个模组根包或 Mixin 配置中的 `package` 声明为 `extensions`——扩展包内的类永不经过 Mixin 变换，也无法引用非扩展类。
+- 声明包名自动包含所有子包。例如 `"example.examplemod.ext"` 会涵盖 `example.examplemod.ext.MyPlugin` 和 `example.examplemod.ext.tokens.CompatTokens`。
+- 必须填写精确包名（末尾多余的 `.` 会自动去除），禁止包含空白字符、`/` 或通配符 `*`，否则启动报错 `invalid extension package in mod <id>`。
+- 扩展类应放在独立子包（如 `*.ext` 或 `*.mixinext`），不要把模组根包或 Mixin 的 `package` 声明为 `extensions`（扩展包内的类不经过 Mixin 变换，也无法引用非扩展类）。
 
-## 哪些类需要放进 `extensions`
+## 需要放进 `extensions` 的类
 
-凡是由 Mixin 引擎通过 `findPluginClass` 在变换管线中加载的扩展实现类，都必须位于已声明的 `extensions` 包内：
+凡是由 Mixin 引擎通过 `findPluginClass` 在变换期间加载的扩展类，都必须位于 `extensions` 包内：
 
-| 扩展点 | 注册位置 | 常见用途 |
-| ------ | -------- | -------- |
+| 扩展点 | 注册位置 | 用途 |
+| ------ | -------- | ---- |
 | `IMixinConfigPlugin` | Mixin 配置 `options.mixin.plugin` | 按条件开关单条 Mixin（`shouldApplyMixin`）、在注入前后修改目标 `ClassNode` |
-| `IEnvironmentTokenProvider` | Mixin 配置 `options.mixin.tokenProviders` | 为 `constraints` 表达式提供自定义运行时 Token（自动挂载到本模组 ID 命名空间） |
-| `InjectionPoint` | `@At` 自定义注入点类名 | 定义自定义字节码定位逻辑 |
-| `ITargetSelectorDynamic` | 自定义动态目标选择器 | 按自定义规则匹配 Mixin 注入目标 |
-| `IMixinErrorHandler` | 自定义 Mixin 错误处理器 | 拦截或定制 Mixin 应用失败时的错误处理策略 |
+| `IEnvironmentTokenProvider` | Mixin 配置 `options.mixin.tokenProviders` | 为 `constraints` 提供自定义运行时 Token（挂载到本模组 ID 命名空间） |
+| `InjectionPoint` | `@At` 自定义注入点类名 | 自定义字节码注入点定位逻辑 |
+| `ITargetSelectorDynamic` | 自定义动态目标选择器 | 按自定义规则匹配注入目标 |
+| `IMixinErrorHandler` | 自定义 Mixin 错误处理器 | 拦截或定制 Mixin 应用失败时的处理逻辑 |
 
-## `ExtensionClassLoader` 的加载顺序与隔离边界
+## `ExtensionClassLoader` 的加载顺序与边界
 
-每个 `MixinContainer` 内部同时持有两个类加载器：负责普通模组类的 `ContainerClassLoader`（命名 `<容器id>`）和负责扩展包的 `ExtensionClassLoader`（命名 `<容器id>:ext`）。
+每个 `MixinContainer` 持有两个类加载器：加载普通模组类的 `ContainerClassLoader`（`<容器id>`）和加载扩展包的 `ExtensionClassLoader`（`<容器id>:ext`）。
 
 ```mermaid
 flowchart TB
     Parent["MixinEngine 类加载器<br/>(JDK / Copper Loader / Mixin / ASM)"]
-    Ext["ExtensionClassLoader (&lt;id&gt;:ext)<br/>仅加载 extensions 原始字节码<br/>永不经过 Mixin 变换"]
+    Ext["ExtensionClassLoader (&lt;id&gt;:ext)<br/>仅加载 extensions 原始字节码<br/>不经过 Mixin 变换"]
     Main["ContainerClassLoader (&lt;id&gt;)<br/>加载普通模组类（经 Mixin 变换）"]
     DepExt["直接依赖的 ExtensionClassLoader<br/>(仅限对方 extensions 且经 exports/imports 放行)"]
 
@@ -66,38 +66,31 @@ flowchart TB
     Main -- "访问本容器 extensions 包时统一委派" --> Ext
 ```
 
-### 加载顺序
+`ExtensionClassLoader` 查找类的顺序：
 
-当 `ExtensionClassLoader` 查找一个类时，严格按以下顺序：
+1. 本 `ExtensionClassLoader` 已加载的类。
+2. 父类加载器（`MixinEngine` 所在加载器，包含 JDK 标准库、Copper Loader API 如 `copper.loader.Loader`、Mixin API 与 ASM）。
+3. 本容器 `extensions` 包下的原始 `.class` 字节码（绕过 Mixin 变换管线）。
+4. 直接依赖容器中同样位于 `extensions` 且通过 `exports` / `imports` 放行的类。
 
-1. **已加载类**：本 `ExtensionClassLoader` 缓存中已定义过的类；
-2. **父类加载器**：`MixinEngine` 所在的类加载器——可以访问 **JDK 标准库、Copper Loader 核心 API（如 `copper.loader.Loader`）、SpongePowered Mixin API 与 ASM**；
-3. **本容器的 `extensions` 包**：直接读取原始 `.class` 字节码，**完全绕过 Mixin 变换管线**；
-4. **直接依赖的 `extensions` 包**：搜索直接依赖容器中同样属于 `extensions` 且通过 `exports` / `imports` 放行的类。
+资源读取（`getResource` / `getResources`）同样支持，会从本容器返回 `copper-memory:` URL。
 
-资源读取（`getResource` / `getResources`）同样受支持，会从本容器资源中返回 `copper-memory:` URL。
+<Aside type="caution" title="扩展类不能引用游戏类或普通模组类">
+	`ExtensionClassLoader` 看不到任何容器的非扩展类（包括 `mindustry.*`、`arc.*` 和本模组普通业务类），运行时触及会抛出 `NoClassDefFoundError` 或 `ClassNotFoundException`。在扩展类中请只使用 JDK、ASM、Mixin 和 `copper.loader.Loader`（如 `Loader.mods.getModById(...)`、`Loader.game.version`、`mod.custom`）。
 
-### 两条核心约束
-
-- **单向严格隔离**：`ExtensionClassLoader` **永远看不到**任何容器的非扩展类——包括游戏本体（`mindustry.*`）、Arc（`arc.*`）以及本模组自己的业务类。若扩展类在运行期触及这些类，会抛出 `NoClassDefFoundError` 或 `ClassNotFoundException`。
-- **类对象唯一性**：当普通模组代码（运行在 `ContainerClassLoader` 中）引用本容器或依赖容器的 `extensions` 类时，`ContainerClassLoader` 会自动委派给对应的 `ExtensionClassLoader`。因此两侧拿到的是同一个 `Class<?>` 实例，可以安全地通过扩展包里的纯数据/配置类在 Mixin 插件与模组主类之间共享状态。
-
-<Aside type="caution" title="不要在扩展类里引用游戏类或普通模组类">
-	即使编译时 `mindustry.*` 或 `MyMod` 在 classpath 上可见，扩展类在运行时也无法加载它们。若需要在 `IEnvironmentTokenProvider` 或 `IMixinConfigPlugin` 中读取状态，请只使用 JDK、ASM、`Mixin` 或 `copper.loader.Loader`（例如 `Loader.mods.getModById(...)`、`Loader.game.version`、`mod.custom`）；若需与主类共享纯数据，可把该共享类本身也放进 `extensions` 包中。
+	反之，普通模组代码（`ContainerClassLoader`）访问 `extensions` 包中的类时会统一委派给 `ExtensionClassLoader`，两边拿到的是同一个 `Class<?>`，因此可以把需要共享的纯数据类放进 `extensions` 包。
 </Aside>
 
 ## 跨容器解析与共享扩展库
 
-当 Mixin 引擎为某个目标容器加载插件或扩展类时，会按以下顺序查找：
+Mixin 引擎为目标容器加载插件或扩展类时，按以下顺序查找：
 
-1. 目标容器的所有 **Mixin 来源容器**自身的 `extensions`；
-2. 上述 Mixin 来源容器的**直接依赖**中可访问的 `extensions`（需经对方 `exports` 或来源方 `imports` 放行）；
-3. **目标容器**自身的 `extensions`；
-4. 目标容器的**直接依赖**中可访问的 `extensions`。
+1. 目标容器的所有 Mixin 来源容器自身的 `extensions`。
+2. 上述来源容器的直接依赖中可访问的 `extensions`（经对方 `exports` 或来源方 `imports` 放行）。
+3. 目标容器自身的 `extensions`。
+4. 目标容器的直接依赖中可访问的 `extensions`。
 
-利用第 2 条，你可以把通用的 `IMixinConfigPlugin`、`IEnvironmentTokenProvider` 或 `InjectionPoint` 抽成独立的**前置库模组**：
-
-1. **库模组**将扩展类放进自己的 `extensions` 包，并在 `exports` 中导出该包：
+利用第 2 条，可以将通用的 `IMixinConfigPlugin`、`IEnvironmentTokenProvider` 或 `InjectionPoint` 抽成前置库模组。库模组将扩展类放进 `extensions` 并通过 `exports` 导出：
 
 ```json
 {
@@ -114,7 +107,7 @@ flowchart TB
 }
 ```
 
-2. **业务模组**在 `dependencies` 中声明依赖 `acme:mixinlib`，随后就能在自己的 Mixin 配置中直接使用库模组提供的插件或 Token Provider，无需把库代码复制进自己的 Jar：
+业务模组在 `dependencies` 中依赖 `acme:mixinlib` 后，即可直接在 Mixin 配置中引用库模组提供的插件：
 
 ```json
 {
@@ -131,11 +124,11 @@ flowchart TB
 }
 ```
 
-## 实战示例
+## 示例
 
-### 示例 1：自定义 `IEnvironmentTokenProvider`
+### 自定义 `IEnvironmentTokenProvider`
 
-下面的 Token Provider 检查是否安装了某个可选模组，供 `@Mixin` / `@Inject` 上的 `constraints` 使用。注意它只依赖 `copper.loader.Loader` 与 Mixin API，不引用任何游戏类或非扩展类：
+检查可选模组是否安装，供 `@Mixin` / `@Inject` 的 `constraints` 使用：
 
 ```java
 package example.examplemod.ext;
@@ -185,9 +178,9 @@ public class CompatTokenProvider implements IEnvironmentTokenProvider {
 }
 ```
 
-### 示例 2：自定义 `IMixinConfigPlugin`
+### 自定义 `IMixinConfigPlugin`
 
-当需要比版本过滤器或 `constraints` 更灵活的控制（例如根据其他模组的 `custom` 元数据或配置开关决定是否应用某个 Mixin，或在注入前后直接操作 ASM `ClassNode`）时，可编写 `IMixinConfigPlugin` 并放入 `extensions` 包：
+需要根据其他模组的 `custom` 元数据动态开关 Mixin，或在注入前后直接修改 ASM `ClassNode` 时，可编写 `IMixinConfigPlugin` 并放入 `extensions` 包：
 
 ```java
 package example.examplemod.ext;
@@ -228,23 +221,22 @@ public class MyMixinPlugin implements IMixinConfigPlugin {
 }
 ```
 
-然后在 Mixin 配置 JSON 的 `options.mixin.plugin` 中指定 `"example.examplemod.ext.MyMixinPlugin"`。
+在 Mixin 配置 JSON 的 `options.mixin.plugin` 中填写 `"example.examplemod.ext.MyMixinPlugin"` 即可生效。
 
 ## 常见问题
 
 ### 插件或 Token Provider 报 `ClassNotFoundException`
 
-- 确认该类所在的包（或其父包）已添加到 `copper.mod.json` 的 `extensions` 数组中；
-- 若该类来自依赖的库模组，确认对方既声明了 `extensions` 又在 `exports` 中导出了该包（或由你在 `imports` 中显式放行）。
+检查该类所在包（或其父包）是否已加入 `copper.mod.json` 的 `extensions`。如果类来自依赖的库模组，确认对方既声明了 `extensions` 又在 `exports` 中导出了该包（或由当前模组通过 `imports` 放行）。
 
 ### 扩展类运行时报 `NoClassDefFoundError`
 
-- 扩展类引用了游戏类、Arc 类或本模组的普通非扩展类。`ExtensionClassLoader` 不会加载任何非扩展类；请改用 `copper.loader.Loader` / Mixin / ASM / JDK API，或将需要共享的纯数据结构移入 `extensions` 包。
+扩展类引用了游戏类、Arc 类或普通非扩展类。`ExtensionClassLoader` 不加载非扩展类，请改用 `copper.loader.Loader` / Mixin / ASM / JDK API，或将需要共享的纯数据类移入 `extensions` 包。
 
 ### 启动时报 `invalid extension package in mod ...`
 
-- `extensions` 中的某一项为空、包含空白字符，或误写了 `/` 或通配符 `*`（例如 `"example.mod.ext.*"`）。请改为精确包名（如 `"example.mod.ext"`），子包会自动包含在内。
+`extensions` 中存在空串、空白字符、`/` 或通配符 `*`（例如误写成了 `"example.mod.ext.*"`）。改为精确包名（如 `"example.mod.ext"`）即可。
 
-### 尝试对 `extensions` 里的类应用 Mixin 但不生效
+### 对 `extensions` 里的类应用 Mixin 不生效
 
-- 这是预期行为。`extensions` 的设计目的就是脱离 Mixin 变换管线，引擎不会对扩展包内的类执行任何 Mixin 注入。
+这是预期行为，`extensions` 包内的类不会经过 Mixin 变换管线。

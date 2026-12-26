@@ -5,22 +5,14 @@ description: 面向零基础读者的 Mixin 教程，全部使用 Mindustry 实�
 
 import { Steps, Aside } from '@astrojs/starlight/components';
 
-本教程**假定你完全不了解 Mixin**，但已经会写 Mindustry Java 模组。我们会用 Mindustry 里的真实例子，一步步建立对 Mixin 的完整认识。
-
-<Aside type="note" title="本教程的定位">
-	本教程只覆盖**最常用**的注解。完整注解清单见[注解参考手册](/zh/developers/mixin/reference/)；Mixin 官方 wiki（[SpongePowered Mixin Wiki](https://github.com/SpongePowered/Mixin/wiki)）的 Introduction 系列也值得一读，本文档是其 Mindustry 化的入门版本。
-</Aside>
+本教程面向已熟悉 Mindustry Java 模组开发、尚未接触过 Mixin 的作者，覆盖最常用的注解与调试手段。完整注解清单见[注解参考手册](/zh/developers/mixin/reference/)；也可配合阅读 [SpongePowered Mixin Wiki](https://github.com/SpongePowered/Mixin/wiki) 的 Introduction 系列。
 
 ## 第一个 Mixin
 
-### 目标
-
-让游戏在完成启动时打印一行我们自己的日志，不修改游戏代码，只靠注入。
-
-### 准备
+以下示例在不修改游戏源码的前提下，让游戏在 `Vars.finishLaunch()` 返回前输出一条日志（即 [mod-template](https://github.com/MDTCopper/mod-template) 中的示例）。
 
 <Steps>
-1. **声明 Mixin 目标。** 确保项目已应用 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) Gradle 插件（会自动配置 Mixin 注解处理器、内置 MixinExtras `0.5.4` 与编译期 `access` / 接口注入感知），并在 `copper.mod.json` 中声明 Mixin 目标：
+1. 确认项目已应用 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 插件，并在 `copper.mod.json` 中声明 Mixin 目标：
 
 	```json
 	{
@@ -35,7 +27,7 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 	}
 	```
 
-2. **创建 Mixin 配置。** 在 `res/assets/copper/mixins/mindustry.json` 创建 Mixin 配置：
+2. 在 `res/assets/copper/mixins/mindustry.json` 创建 Mixin 配置：
 
 	```json
 	{
@@ -53,7 +45,8 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 	  }
 	}
 	```
-3. **编写 Mixin 类。** 在 `src/你的包名/patch/impl/MyPatch.java` 创建 Mixin 类：
+
+3. 在 `src/example/examplemod/patch/impl/MyPatch.java` 编写 Mixin 类：
 
 	```java
 	package example.examplemod.patch.impl;
@@ -76,118 +69,91 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 	```
 </Steps>
 
-### 逐行解释
-
 | 代码 | 作用 |
 | ---- | ---- |
-| `@Mixin(Vars.class)` | 声明本类是一个 Mixin，目标类是 `mindustry.Vars` |
-| `@Inject(...)` | 声明注入点：把下面的方法注入到目标方法里 |
-| `method = "finishLaunch"` | 要注入的目标方法名 |
-| `at = @At("RETURN")` | 注入位置：目标方法的所有 return 语句之前 |
-| `CallbackInfo ci` | 注入回调的固定参数（目标方法返回 void 时使用） |
-| `private static` | 注入方法通常写成私有静态/实例方法，避免被当作目标类方法使用 |
+| `@Mixin(Vars.class)` | 指定目标类为 `mindustry.Vars` |
+| `@Inject(...)` | 将下方方法注入目标方法 |
+| `method = "finishLaunch"` | 目标方法名 |
+| `at = @At("RETURN")` | 注入位置：每个 `return` 语句之前 |
+| `CallbackInfo ci` | `void` 目标方法的回调参数 |
+| `private static` | 回调方法通常设为 `private`；目标方法是静态方法时需加 `static` |
 
-<Aside type="tip" title="Mixin 类的写法">
-	Mixin 类本身建议声明为 `abstract`，并且**永远不要实例化**，它只是注入的"模板"。
-</Aside>
-
-### 效果
-
-启动游戏，你会在控制台看到：
+Mixin 类通常声明为 `abstract`，不要直接实例化它。启动游戏后，控制台会输出：
 
 ```
 Injected to Vars::finishLaunch by example mod.
 ```
 
-这正是 [mod-template](https://github.com/MDTCopper/mod-template) 中的官方示例。
+## `@Mixin`
 
-## 核心注解 @Mixin
-
-`@Mixin` 声明"我要修改谁"。三种写法：
+`@Mixin` 用于指定目标类，常见有三种写法（内部类使用 `$` 分隔）：
 
 ```java
-// 写法 1：目标类编译期可见（推荐，有类型检查）
+// 目标类编译期可见（有类型检查）
 @Mixin(Vars.class)
 public abstract class MyPatch {}
 
-// 写法 2：目标类不可见（内部类、包私有类），用字符串全限定名
+// 目标类不可见（内部类或包私有类）
 @Mixin(targets = "mindustry.ui.dialogs.ContentInfoDialog$ContentTable")
 public abstract class InnerPatch {}
 
-// 写法 3：同时注入多个类
+// 同时指定多个目标类
 @Mixin({Vars.class, Core.class})
 public abstract class MultiPatch {}
 ```
 
 | 参数 | 类型 | 默认值 | 说明 |
 | ---- | ---- | ------ | ---- |
-| `value` | `Class<?>[]` | `{}` | 目标类（编译期可见时用） |
-| `targets` | `String[]` | `{}` | 目标类全限定名（内部类、不可见类） |
-| `priority` | `int` | `1000` | 优先级，数值越小越先应用（用于多个 Mixin 冲突时） |
-| `remap` | `boolean` | `false` | 混淆映射开关。**Mindustry 无需混淆，保持默认 `false` 即可** |
+| `value` | `Class<?>[]` | `{}` | 目标类（编译期可见时使用） |
+| `targets` | `String[]` | `{}` | 目标类全限定名 |
+| `priority` | `int` | `1000` | 优先级，数值越小越先应用 |
+| `remap` | `boolean` | `false` | 混淆映射开关，Mindustry 无混淆，保持默认 `false` |
 
-<Aside type="note" title="内部类用 $ 分隔">
-	内部类用 `$` 分隔：`外部类$内部类`，例如 `mindustry.Vars$SomeInner`。
-</Aside>
+## `@Inject`
 
-## 注入方法 @Inject
+`@Inject` 在目标方法的指定位置插入回调。
 
-`@Inject` 是最常用的注解：把一段代码插入目标方法的指定位置。
-
-### 注入位置
+### 常用注入点
 
 | 位置 | 含义 | 示例 |
 | ---- | ---- | ---- |
 | `HEAD` | 方法开头 | `@At("HEAD")` |
-| `RETURN` | 每个 return 语句之前（含隐式 return） | `@At("RETURN")` |
-| `TAIL` | 方法末尾（最后一个返回点） | `@At("TAIL")` |
-| `INVOKE` | 某个方法调用之前 | `@At(value = "INVOKE", target = "Lmindustry/Vars;foo()V")` |
-| `CONSTANT` | 某个常量出现处 | `@At(value = "CONSTANT", args = "intValue=0")` |
+| `RETURN` | 每个 return 语句前（含隐式 return） | `@At("RETURN")` |
+| `TAIL` | 方法最后一个返回点前 | `@At("TAIL")` |
+| `INVOKE` | 指定方法调用前 | `@At(value = "INVOKE", target = "Lmindustry/Vars;foo()V")` |
+| `CONSTANT` | 指定常量出现处 | `@At(value = "CONSTANT", args = "intValue=0")` |
 
-### 回调参数
+### 回调参数与取消执行
 
-注入方法必须带一个回调参数，根据目标方法的返回值选择：
-
-| 目标方法返回 | 回调参数 |
-| ------------ | -------- |
-| `void` | `CallbackInfo ci` |
-| 非 `void` | `CallbackInfoReturnable<返回类型> cir` |
+目标方法返回 `void` 时使用 `CallbackInfo`，有返回值时使用 `CallbackInfoReturnable<T>`：
 
 ```java
 // 目标：public int getBuildCost(Item item)
-@Inject(method = "getBuildCost", at = @At("RETURN"))
+@Inject(method = "getBuildCost", at = @At("RETURN"), cancellable = true)
 private void patchCost(CallbackInfoReturnable<Integer> cir) {
     int cost = cir.getReturnValue();
-    cir.setReturnValue(cost + 1);   // 修改返回值
+    cir.setReturnValue(cost + 1);
 }
 ```
 
-### 可选注入
+将 `cancellable` 设为 `true` 后，可调用 `ci.cancel()` 或 `cir.setReturnValue(...)` 提前返回并跳过目标方法的后续代码：
 
 ```java
 @Inject(method = "update", at = @At("HEAD"), cancellable = true)
 private void cancelUpdate(CallbackInfo ci) {
     if (Vars.state.isPaused()) {
-        ci.cancel();   // 取消目标方法的后续执行
+        ci.cancel();
     }
 }
 ```
 
-### 匹配方法名
+### 指定目标方法
 
-`method` 参数可以是：
+`method` 可填方法名（如 `"finishLaunch"`）、带 JVM 描述符的签名（如 `"getBuildCost(Lmindustry/type/Item;)I"`），或特殊名称 `<init>`（构造器）、`<clinit>`（静态初始化块）。方法存在重载且只写方法名时，引擎会报 `Multiple methods matched`，此时补上描述符即可。
 
-- 方法名：`"finishLaunch"`（有重载时需带描述符，见下）；
-- 方法名+描述符：`"getBuildCost(Lmindustry/type/Item;)I"`：**有多个重载时用描述符精确指定**；
-- `<init>`（构造器）、`<clinit>`（静态初始化块）等特殊名称。
+## `@Shadow`
 
-<Aside type="tip" title="调试期不确定描述符时">
-	可先写方法名试试；报 `Multiple methods matched` 错误说明需要描述符。
-</Aside>
-
-## 访问私有成员 @Shadow
-
-`@Shadow` 让 Mixin 能"借用"目标类的私有字段和方法：
+`@Shadow` 用于在 Mixin 内引用目标类已有的私有字段或方法：
 
 ```java
 @Mixin(Vars.class)
@@ -197,68 +163,43 @@ public abstract class VarsPatch {
     @Shadow
     private static int someCounter;
 
-    // 目标：private void doSecret()
+    // 目标：private static void doSecret()
     @Shadow
     private static void doSecret() {}
 }
 ```
 
-要点：
+- 影子成员的名称、类型和参数签名必须与目标完全一致（实例方法可声明为 `abstract`，静态方法需给出空方法体）。
+- 如果目标字段带有 `final` 且需要赋值，需加上 `@Mutable`（见[注解参考手册 · `@Mutable`](/zh/developers/mixin/reference/#mutable)）。
+- 如果只是想给目标实例附加自定义状态，请使用 `@Unique` 新增字段，不要借用目标类原有字段。
 
-- 影子字段/方法的**签名必须与目标一致**（名称、类型、参数）；
-- 影子方法写成 `abstract`（方法体无所谓，应用时会被替换）；
-- **影子字段以读取为主**：直接给影子字段赋值要谨慎，目标字段若是 `final`，必须加 `@Mutable` 才能写（见[注解参考手册](/zh/developers/mixin/reference/#mutable)），而且目标类代码随时可能重置你写入的值；
-- 想给目标实例**附加自己的状态**时，别去改写目标字段，用 `@Unique` 声明自己的新字段更稳妥（见下）。
+## 新增成员与 `@Unique`
 
-## 新增成员
+Mixin 类中不带注解的普通字段和方法也会在应用时合并进目标类。但如果与目标类成员重名，普通方法会直接覆写目标方法（非混淆环境下即使未加 `@Overwrite` 也会覆写），普通字段则会冲突或被丢弃。
 
-先说明：Mixin 类里声明的**普通字段/方法**（不加任何注解），应用时会被**合并进目标类**，成为目标类的新成员。"给目标类新增成员"本来就是 Mixin 的默认行为：
-
-```java
-@Mixin(SomeClass.class)
-public abstract class Patch {
-    private int myCounter;   // 合并进目标类，成为新字段
-    private void helper() {} // 合并进目标类，成为新方法
-}
-```
-
-但普通成员是"覆盖层"式的，遇到重名很危险：
-
-- **方法与目标方法同名同签名** → 会**直接覆写目标方法**。非混淆环境下不加 `@Overwrite` 也会覆写（见[完全覆写 @Overwrite](#完全覆写-overwrite)），可能悄悄改掉游戏原有逻辑；
-- **字段与目标字段同名** → 字段无法覆写，会被丢弃或直接报错。
-
-所以普通成员只适合"目标类里肯定没有"的新名字。想安全地新增成员，并让重名冲突按规则自动处理，就给成员加上 `@Unique`（见下节）。
-
-## 新增不被覆写成员 @Unique
-
-`@Unique` 声明该成员**绝对不会覆写目标类的任何成员**，它只是 Mixin 自己的新成员。应用时这些成员仍会照常**合并进目标类**（其他 Mixin 也可用 `@Shadow` 引用）；但与目标类已有成员**重名**时，Mixin 不会去覆写目标实现，而是按可见性自动处理冲突（详见[注解参考手册](/zh/developers/mixin/reference/#unique)）：
+新增成员时应加上 `@Unique`（也可以标在类上作用于全类成员）：
 
 ```java
 @Mixin(SomeClass.class)
 public abstract class Patch {
     @Unique
-    private int myCounter;   // 新增字段：合并进目标类
+    private int myCounter;
 
     @Unique
-    private void helper() {} // 新增方法：合并进目标类
+    private void helper() {}
 }
 ```
 
 | 可见性 | 与目标类成员重名时的行为 |
 | ------ | ------------------------ |
-| `private` / `protected` | 自动重命名（如 `helper$md5abc...`），功能保留 |
-| `public` | 直接被丢弃，并打印 WARNING（`@Unique(silent = true)` 可抑制） |
+| `private` / `protected` | 自动重命名（如 `helper$md5abc...`），避免覆写目标成员 |
+| `public` | 丢弃并输出 WARNING（`@Unique(silent = true)` 可抑制警告） |
 
-要点：
+详见[注解参考手册 · `@Unique`](/zh/developers/mixin/reference/#unique)。
 
-- **私有/保护成员**重名会自动重命名，一般不用刻意避开目标类的成员名；
-- **公有成员**重名会被丢弃，命名时仍需避开目标类的既有成员名；
-- 给目标类"新增"字段/方法时推荐用它：目标类代码不会重置你的新字段，比 `@Shadow` 改写目标字段更稳妥；
-- 也可以把 `@Unique` 标在类上，让类里所有成员默认都视为 `@Unique`。
+## `@Accessor` 与 `@Invoker`
 
-## 访问器与调用器
-
-`@Accessor` / `@Invoker` 用**接口**的方式，为目标类的私有字段/方法生成"梯子"：
+通过接口访问目标类的私有字段或调用私有方法：
 
 ```java
 @Mixin(SomeClass.class)
@@ -274,28 +215,24 @@ public interface SomeClassAccessor {
 }
 ```
 
-使用时把它当成普通接口：
+调用时强转为该接口即可：
 
 ```java
 SomeClassAccessor acc = (SomeClassAccessor) someInstance;
 int v = acc.getPrivateField();
 ```
 
-- 访问器方法名按 JavaBean 约定自动匹配字段（`getXxx`/`setXxx`），名字对不上时用 `@Accessor("字段名")` 显式指定；
-- `@Invoker` 同理：`@Invoker("方法名")`，方法签名需与目标方法匹配；
-- 纯访问器 Mixin（只含 `@Accessor`/`@Invoker`）写成 **interface**，实现类由 Mixin 自动生成。
-
-<Aside type="tip" title="单纯放宽可见性时优先用 access + smelter">
-	如果只是想读取 `private` 字段、调用 `private` 方法或去掉 `final`，直接在 Mixin 配置的 `access` 节声明并配合 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 编译期加宽即可，无需编写样板化的 `@Accessor` / `@Invoker` 接口。
+<Aside type="tip" title="单纯放宽可见性优先使用 access + smelter">
+	如果只是读取私有字段、调用私有方法或去除 `final`，可以直接在 Mixin 配置的 `access` 节中声明，并配合 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 在编译期拓宽，无需手写 `@Accessor` / `@Invoker` 接口。
 </Aside>
 
-## 现代注入推荐：MixinExtras
+## MixinExtras
 
-Copper 已内置 **MixinExtras `0.5.4`**，无需添加任何额外依赖。多模组共存时，建议优先用以下注解替代容易冲突的 `@Redirect`：
+Copper 内置 MixinExtras `0.5.4`。多模组共存时，优先使用以下注解替代容易冲突的 `@Redirect` 和脆弱的 `LocalCapture`：
 
-- **`@WrapOperation`**：包装方法调用、字段访问或 `new`，允许多个模组链式叠加；
-- **`@ModifyExpressionValue`**：直接修改表达式的求值结果，无需接管原调用；
-- **`@Local`**：在回调中精确捕获局部变量，替代脆弱的 `LocalCapture`。
+- `@WrapOperation`：包装方法调用、字段访问或 `new`，支持多模组链式叠加。
+- `@ModifyExpressionValue`：直接修改表达式结果，不接管原调用。
+- `@Local`：按类型或序号精确捕获局部变量。
 
 ```java
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -303,7 +240,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 
-// 1. 包装目标调用（可多模组链式叠加）
 @WrapOperation(
     method = "update()V",
     at = @At(value = "INVOKE", target = "Lmindustry/entities/comp/UnitComp;damage(F)V")
@@ -312,7 +248,6 @@ private void scaleDamage(UnitComp instance, float amount, Operation<Void> origin
     original.call(instance, amount * 0.8f);
 }
 
-// 2. 修改表达式结果
 @ModifyExpressionValue(
     method = "getBuildCost(Lmindustry/type/Item;)I",
     at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(II)I")
@@ -321,18 +256,17 @@ private int bumpMinCost(int original) {
     return original + 1;
 }
 
-// 3. 按 @Local 精确捕获局部变量
 @Inject(method = "foo()V", at = @At("TAIL"))
 private void inspectLocal(CallbackInfo ci, @Local(ordinal = 0) int count) {
     Log.info("count = @", count);
 }
 ```
 
-更多 MixinExtras 注解（`@ModifyReturnValue`、`@WrapWithCondition`、`@ModifyReceiver`、`@WrapMethod`、`@Share`）见[注解参考手册](/zh/developers/mixin/reference/)。
+其余 MixinExtras 注解（`@ModifyReturnValue`、`@WrapWithCondition`、`@ModifyReceiver`、`@WrapMethod`、`@Share`）见[注解参考手册](/zh/developers/mixin/reference/)。
 
-## 完全覆写 @Overwrite
+## `@Overwrite`
 
-`@Overwrite` 用 Mixin 中的方法**整体替换**目标方法：
+`@Overwrite` 会整体替换目标方法：
 
 ```java
 @Mixin(Vars.class)
@@ -344,17 +278,11 @@ public abstract class VarsPatch {
 }
 ```
 
-**谨慎使用**：
+`@Overwrite` 极易与游戏更新和其他模组的注入冲突，能用 `@Inject` 或 MixinExtras 解决时应避免使用。在非混淆环境下，Mixin 中的同名同签名方法默认就会覆写目标方法，`@Overwrite` 同时起到显式标记和注解处理器校验的作用。
 
-- 无法看到目标方法的原始实现，一旦游戏更新改动了签名/行为，你的覆写可能破坏游戏；
-- 与其他 Mixin 的 `@Inject` 等注入冲突；
-- 能改用 `@Inject` 就不要用 `@Overwrite`。
+## 注入其他模组
 
-> 实际上，在**非混淆环境**（如 Mindustry）中，只要方法签名匹配，Mixin 中的同名方法默认就会覆写目标方法，`@Overwrite` 主要是一个显式声明（并让注解处理器检查）。
-
-## 目标其他模组
-
-Mixin 的目标不限于游戏本体，也可以是**其他已安装的模组**：
+在 `copper.mod.json` 的 `mixins` 中填写其他模组的完整 id 即可注入（原版模组使用 `mindustry:<模组名>`）：
 
 ```json
 "mixins": {
@@ -363,13 +291,11 @@ Mixin 的目标不限于游戏本体，也可以是**其他已安装的模组**�
 }
 ```
 
-<Aside type="note" title="Mixin 目标 id">
-	目标 id 是其他模组的完整 id（原版模组为 `mindustry:<模组名>` 形式）。被注入模组的类在**它自己的容器**中解析（见[类隔离机制](/zh/developers/class-visibility/)）。
-</Aside>
+被注入模组的类会在它自己的容器中解析（见[类隔离机制](/zh/developers/class-visibility/)）。
 
-## 端侧划分、版本过滤与访问拓宽
+## 按端、按版本过滤与 `access`
 
-游戏不同版本或运行端（桌面客户端 / 无头服务端 / Android）内部实现可能不同。统一 V1 配置支持**按端侧与目标版本**筛选要应用的 Mixin 类，并通过 `access` 节声明访问拓宽（详见[配置 JSON 详解](/zh/developers/mixin/config/)）：
+V1 配置支持按运行端和目标版本筛选生效的 Mixin，并可在 `access` 中声明访问拓宽（详见[配置 JSON 详解](/zh/developers/mixin/config/)）：
 
 ```json
 {
@@ -393,17 +319,15 @@ Mixin 的目标不限于游戏本体，也可以是**其他已安装的模组**�
 }
 ```
 
-`access` 无需版本过滤：目标类/成员存在时在 Mixin 注入前自动拓宽，不存在时静默跳过。
-
 ## 调试技巧
 
-### 开启 Mixin 日志
+### 查看 Mixin 日志
+
+使用 `-d`（调试）或 `--verbose`（详细）启动即可输出每个 Mixin 的应用过程：
 
 ```bash
 java -jar CopperLoader.jar -G mindustry.jar -d
 ```
-
-Mixin 日志与加载器共用日志级别：使用 `-d`（调试）或 `--verbose`（详细）启动，即可查看每个 Mixin 的应用情况。
 
 ### 导出变换后的类
 
@@ -411,35 +335,23 @@ Mixin 日志与加载器共用日志级别：使用 `-d`（调试）或 `--verbo
 java -jar CopperLoader.jar -G mindustry.jar --mixin-flag DEBUG_EXPORT
 ```
 
-- `--mixin-flag <标志1,标志2,...>` 设置全局 Mixin 环境标志（可多次指定）；
-- `DEBUG_EXPORT` 会把注入后的类写到工作目录的 `.mixin.out/class/<容器id>/` 下（可用反编译工具查看）；
-- 其他可用标志见 `org.spongepowered.asm.mixin.MixinEnvironment.Option`。
+`DEBUG_EXPORT` 会将注入后的 `.class` 写入工作目录下的 `.mixin.out/class/<容器id>/`，可用反编译工具检查最终字节码。其他可用标志见 `org.spongepowered.asm.mixin.MixinEnvironment.Option`。
 
-### 在 IDE 里调试
+### 在 IDE 中调试
 
-使用 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 插件时，直接以 Debug 模式运行 Gradle 任务 `runClient` 或 `runServer` 即可（自动管理缓存、热交换参数与调试类路径，见[快速开始 · 调试](/zh/developers/getting-started/#调试)）。
-
-手动启动加载器时，也可以用 `--mod-debug-jar` 与 `--mod-debug-classpath` 指向已安装的 Jar 与编译输出：
-
-```bash
-java -jar CopperLoader.jar -G mindustry.jar \
-  --mod-debug-jar .mindustry/copper/mods/example-examplemod.jar \
-  --mod-debug-classpath build/classes/java/main
-```
-
-改完重新编译即可热交换生效，细节与限制见[加载器命令行 · 调试模组](/zh/developers/cli/#调试模组)。
+使用 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 时，直接以 Debug 模式运行 Gradle 任务 `runClient` 或 `runServer`（见[快速开始 · 调试](/zh/developers/getting-started/#调试)）。手动命令行启动时，可通过 `--mod-debug-jar` 和 `--mod-debug-classpath` 启用热交换（见[加载器命令行 · 调试模组](/zh/developers/cli/#调试模组)）。
 
 ### 常见报错
 
 | 报错 | 含义 | 处理 |
 | ---- | ---- | ---- |
-| `Unable to resolve mixin ... target class ...` | 找不到目标类 | 检查目标 id/类名是否写对、目标模组是否安装 |
-| `Invalid signature for ... in ...` | 影子成员签名与目标不一致 | 检查 `@Shadow`/`@Invoker` 签名 |
-| `Critical injection failure ...` | 注入点匹配失败（游戏版本变了） | 检查方法名/描述符；用版本过滤拆分支 |
-| `Multiple methods matched ...` | 方法名有重载，无法确定目标 | 补充方法描述符 |
+| `Unable to resolve mixin ... target class ...` | 找不到目标类 | 检查目标 id、类名拼写或目标模组是否已安装 |
+| `Invalid signature for ... in ...` | 影子成员签名不匹配 | 核对 `@Shadow` / `@Invoker` 的参数与返回类型 |
+| `Critical injection failure ...` | 注入点匹配失败 | 检查方法签名或游戏版本变更，必要时用版本过滤拆分支 |
+| `Multiple methods matched ...` | 存在重载方法 | 在 `method` 中补全 JVM 方法描述符 |
 
 ## 下一步
 
-- 把 Mixin 配置与版本过滤玩明白：[配置 JSON 详解](/zh/developers/mixin/config/)
-- 了解本项目 Mixin 与 Minecraft 版的差异（remap、裁剪等）：[与 Minecraft Mixin 的差异](/zh/developers/mixin/copper-differences/)
-- 查看全部注解：[注解参考手册](/zh/developers/mixin/reference/)
+- [配置 JSON 详解](/zh/developers/mixin/config/)
+- [与 Minecraft Mixin 的差异](/zh/developers/mixin/copper-differences/)
+- [注解参考手册](/zh/developers/mixin/reference/)

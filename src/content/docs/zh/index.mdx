@@ -3,7 +3,7 @@ title: Copper Loader 文档
 description: Copper 模组加载器的官方文档，涵盖安装、使用与模组开发。
 template: splash
 hero:
-  tagline: 为 Mindustry 带来 Minecraft 同款 Mixin 热修改能力的模组加载器
+  tagline: 为 Mindustry 提供 Mixin 字节码注入能力的模组加载器
   # 注意：hero 的 link 由 Starlight 原样输出，不经过 rehypeBaseLinks（该插件只处理正文），
   # 所以这两处必须显式带上 base，改动 astro.config.mjs 里的 BASE 时要一起改。
   actions:
@@ -17,20 +17,20 @@ hero:
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
-Copper 是在 Mindustry 官方模组系统基础上扩展的模组加载器。它继承了原版 Java 模组的能力，并额外提供了一套与 Minecraft 同源的 **Mixin 框架**，允许模组在运行时对游戏代码和模组代码进行字节码级热修改，从而做到原版模组做不到的事情。
+Copper 是基于 Mindustry 官方模组系统扩展的模组加载器。它兼容原版 Java 模组，并集成了修改版 SpongePowered Mixin，支持在运行时对游戏本体和其他模组进行字节码修改。
 
-## 文档结构
+## 文档导航
 
 <CardGrid stagger>
 	<Card title="玩家指南" icon="open-book">
-		面向玩家与服务器管理员：在桌面与 Android 设备上使用 Copper、管理模组，以及常见问题的处理。
+		面向玩家和服务器管理员，涵盖桌面端与 Android 的安装、模组管理及常见问题。
 
 		- [总览](/zh/players/)
 		- [使用桌面版](/zh/players/desktop/)
 		- [使用移动版](/zh/players/mobile/)
 	</Card>
 	<Card title="开发者指南" icon="pencil">
-		面向模组作者。假定你已具备 Mindustry 官方模组开发基础；在此基础上循序渐进地介绍 Copper 的元数据、依赖与版本控制、类隔离机制等新特性。
+		面向熟悉 Mindustry Java 模组开发的作者，介绍 Copper 的元数据、版本依赖、类隔离和构建工具。
 
 		- [总览与阅读顺序](/zh/developers/)
 		- [快速开始](/zh/developers/getting-started/)
@@ -40,7 +40,7 @@ Copper 是在 Mindustry 官方模组系统基础上扩展的模组加载器。�
 		- [类隔离机制](/zh/developers/class-visibility/)
 	</Card>
 	<Card title="Mixin 专题" icon="puzzle">
-		Mixin 的完整入门教程、Copper 版 Mixin 配置语法、与 Minecraft 版的差异，以及注解参考手册。
+		Mixin 入门教程、Copper 配置格式、与 Minecraft 版的差异，以及注解参考手册。
 
 		- [Mixin 概述](/zh/developers/mixin/)
 		- [入门教程](/zh/developers/mixin/intro/)
@@ -51,7 +51,7 @@ Copper 是在 Mindustry 官方模组系统基础上扩展的模组加载器。�
 
 ## 相关项目
 
-- **Copper Loader**：[github.com/MDTCopper/loader](https://github.com/MDTCopper/loader)
-- **Copper Mixin**（修改版 Mixin）：[github.com/MDTCopper/Mixin](https://github.com/MDTCopper/Mixin)
-- **Smelter**（官方 Gradle 插件）：[github.com/MDTCopper/smelter](https://github.com/MDTCopper/smelter)
-- **Mindustry 模组官方文档**：[Mindustry Wiki](https://mindustrygame.github.io/wiki/)
+- Copper Loader：[github.com/MDTCopper/loader](https://github.com/MDTCopper/loader)
+- Copper Mixin：[github.com/MDTCopper/Mixin](https://github.com/MDTCopper/Mixin)
+- Smelter（Gradle 插件）：[github.com/MDTCopper/smelter](https://github.com/MDTCopper/smelter)
+- Mindustry 模组官方文档：[Mindustry Wiki](https://mindustrygame.github.io/wiki/)

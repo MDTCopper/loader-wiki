@@ -5,45 +5,43 @@ description: 模组 id 如何映射成原版模组系统里的名字，以及内
 
 import { Aside } from '@astrojs/starlight/components';
 
-Copper 模组在 Mindustry 的模组系统里以「原版模组」的身份出现，但名字并不是 `copper.mod.json` 里写的 `id`。本页把这层映射集中列出来——写依赖、拼 bundle 键、给贴图起文件名时都会用到。
+Copper 模组桥接到 Mindustry 原版模组系统时，名称并不是 `copper.mod.json` 里的原始 `id`。本页列出模组名、依赖名、内容名、bundle 键和贴图文件名的映射规则。
 
 ## 模组名
 
-规则只有一条：把 `id` 里的冒号换成连字符，前面加 `copper-`。
+将 `id` 中的冒号替换为连字符，并在前面加上 `copper-`：
 
-| `copper.mod.json` 里的 `id` | 原版模组系统里的名字 |
+| `copper.mod.json` 中的 `id` | 原版模组系统中的名称 |
 | ---- | ---- |
 | `example:examplemod` | `copper-example-examplemod` |
 | `copper:core`（核心模组） | `copper-copper-core` |
 
-<Aside type="note" title="大小写会被改写">
-	游戏注册模组时还会把名字转成**小写**、把空格换成连字符。Copper 的 `id` 本来就禁止空格与连字符，所以实际只有大写字母会受影响——同一个模组不会因为 id 里的大小写不同而出现两个名字。
-</Aside>
+游戏注册模组时还会将名称统一转为小写并将空格替换为连字符。由于 Copper 的 `id` 本身禁止空格与连字符，实际只会受大小写影响。
 
 ## 依赖名
 
-元数据里声明的依赖，翻译成原版模组系统的依赖时按下面处理：
+元数据中声明的依赖转换到原版模组系统时的规则如下：
 
-| `dependencies` 里写的 id | 对应的原版依赖 |
+| `dependencies` 中的 id | 对应的原版依赖 |
 | ---- | ---- |
-| `mindustry:<模组名>` | `<模组名>`（原版模组自己的名字，不加前缀） |
-| 其他任何 id（含其他 Copper 模组） | `copper-<id 冒号换连字符>` |
-| `copper:core` | 不单独生成——每个 Copper 模组都自动依赖 `copper-copper-core` |
-| `mindustry` / `loader` | 不生成（游戏本体与加载器由 Copper 自己检查） |
+| `mindustry:<模组名>` | `<模组名>`（原版模组自身名称，不加前缀） |
+| 其他模组 id | `copper-<id 冒号换连字符>` |
+| `copper:core` | 不单独生成（所有 Copper 模组自动依赖 `copper-copper-core`） |
+| `mindustry` / `loader` | 不生成（由 Copper 自行校验） |
 
-所以要依赖一个**原版 Mindustry 模组**就写 `mindustry:<模组名>`，它进入原版依赖表时会被还原成那个模组本来的名字。类可见性上的额外要求见[类隔离机制](/zh/developers/class-visibility/)。
+依赖原版 Mindustry 模组时写成 `mindustry:<模组名>`，类可见性相关配置见[类隔离机制](/zh/developers/class-visibility/)。
 
 ## 内容名与 bundle 键
 
-模组注册的内容（方块、物品、单位……）都会带上模组名作为前缀：
+模组注册的内容（方块、物品、单位等）会自动带上模组名前缀：
 
 ```
-<模组名>-<你在代码里给的名字>
+<模组名>-<代码中传入的名称>
 ```
 
-例如 `example:examplemod` 注册一个名为 `myblock` 的方块，内容名就是 `copper-example-examplemod-myblock`。
+例如 `example:examplemod` 注册名为 `myblock` 的方块，最终内容名为 `copper-example-examplemod-myblock`。
 
-游戏显示这些内容时**从全局 bundle 取文本**，键由「内容类型 + `.` + 内容名 + 后缀」拼成：
+游戏渲染内容名称和描述时从全局 bundle 读取，键格式为 `<内容类型>.<内容名>.<后缀>`：
 
 | 键 | 用途 |
 | ---- | ---- |
@@ -52,26 +50,22 @@ Copper 模组在 Mindustry 的模组系统里以「原版模组」的身份出�
 | `block.copper-example-examplemod-myblock.details` | 详情 |
 | `block.copper-example-examplemod-myblock.credit` | 致谢 |
 
-内容类型就是原版的 `ContentType` 名：`block`、`item`、`unit`、`liquid`、`status`、`weather`、`sector`、`planet`、`team` 等。
-
-这些键要写在**游戏的全局 bundle** 里，也就是模组的 `assets/bundles/bundle_<语言>.properties`，而不是 Copper 自己的 `assets/copper/bundles/`（区别见[数据、设置与本地化 · 多语言本地化](/zh/developers/data/#多语言本地化)）。
+内容类型对应原版 `ContentType` 名称（`block`、`item`、`unit`、`liquid`、`status`、`weather`、`sector`、`planet`、`team` 等）。这些键需写在 `assets/bundles/bundle_<语言>.properties` 中，而非 `assets/copper/bundles/`（详见[数据、设置与本地化 · 多语言本地化](/zh/developers/data/#多语言本地化)）。
 
 ## 贴图文件名
 
-放在 `assets/sprites/` 下的图片，注册到 Atlas 时会自动加上 `<模组名>-` 前缀：
+`assets/sprites/` 下的图片注册到 Atlas 时会自动添加 `<模组名>-` 前缀：
 
-| 文件名 | 注册出来的区域名 |
+| 文件名 | 注册的区域名 |
 | ---- | ---- |
 | `myblock.png` | `copper-example-examplemod-myblock` |
-| `block-copper-example-examplemod-myblock.png` | 原样使用（见下） |
+| `block-copper-example-examplemod-myblock.png` | 原样使用 |
 
-<Aside type="note" title="已经带前缀的名字不会再加一遍">
-	文件名里含连字符，且**第一个连字符之后**以 `<模组名>-` 开头时，游戏认为这个名字已经带过前缀，不再重复添加。原版内容贴图的习惯写法是把类别放在最前面（`block-…-full`），照这个写法命名既能保证区域名与内容名对齐，也能让 `-full`、`-ui` 这些变体按同一套规则被找到。
-
-	注意前缀要写**完整的模组名**：`block-myblock.png` 会被加成 `copper-example-examplemod-block-myblock`，与内容名对不上。
+<Aside type="note" title="已带前缀的文件名不会重复拼接">
+	如果文件名包含连字符，且第一个连字符之后以 `<模组名>-` 开头，游戏会认为该文件已带前缀，不再重复添加。前缀必须写完整的模组名，例如 `block-myblock.png` 会被拼接为 `copper-example-examplemod-block-myblock`，无法与内容名对齐。
 </Aside>
 
-内容图标按固定顺序查找，命中哪个就用哪个：
+内容图标按以下顺序依次查找，命中即停：
 
 ```mermaid
 flowchart LR
@@ -81,18 +75,18 @@ flowchart LR
     D --> E["&lt;内容名&gt;1"]
 ```
 
-所以只写 `myblock.png` 也能显示（命中第三档），但要带上 `-full` 这类变体就应按第一档命名。
+普通图标可以直接命名为 `myblock.png`（命中第 3 项）；需要 `-full` 等变体时按第 1 项命名即可。
 
 ## 文件与目录
 
-| 位置 | 路径 |
+| 用途 | 路径 |
 | ---- | ---- |
-| 模组的原版资源根 | Jar 内的 `assets/` |
-| 游戏显示的文本（全局 bundle） | `assets/bundles/bundle_<语言>.properties` |
-| 贴图 | `assets/sprites/` |
-| Copper 自己的资源（Mixin 配置等） | `assets/copper/` |
+| 原版资源根 | Jar 内的 `assets/` |
+| 游戏全局 bundle | `assets/bundles/bundle_<语言>.properties` |
+| 贴图目录 | `assets/sprites/` |
+| Copper 专用资源（Mixin 配置等） | `assets/copper/` |
 | 模组数据目录 | `<数据目录>/copper/datas/<作者-模组名>/` |
 | Mixin 配置内存 URI | `copper://<目标容器id>/<来源容器id>.json` |
 | Mixin 调试导出目录 | `.mixin.out/class/<容器id>/` |
 
-所有路径与 URI 中的容器 `id` 都会把冒号（`:`）换成连字符（`-`），即 `<作者-模组名>` 形式（不带 `copper-` 前缀；`mindustry` 保持不变）。完整目录速查见[数据、设置与本地化 · 文件目录速查](/zh/developers/data/#文件目录速查)。
+路径与 URI 中的容器 id 均将冒号替换为连字符（`<作者-模组名>`，不含 `copper-` 前缀；`mindustry` 保持不变）。完整目录列表见[数据、设置与本地化 · 文件目录速查](/zh/developers/data/#文件目录速查)。

@@ -23,13 +23,13 @@ Copper 内置的默认加载逻辑面向标准 Java 类（无参构造器、`::F
 
 ## 实现 LanguageAdapter
 
-实现 `copper.loader.mod.LanguageAdapter` 接口并提供一个**无参构造器**。适配器拿到的是目标模组的 `Mod` 实例，应通过 `mod.container.loadOwnClass(...)` 加载类，以遵守 Copper 的容器类隔离规则：
+实现 `copper.loader.mod.adapter.LanguageAdapter` 接口并提供一个**无参构造器**。适配器拿到的是目标模组的 `Mod` 实例，应通过 `mod.container.loadOwnClass(...)` 加载类，以遵守 Copper 的容器类隔离规则：
 
 ```java
 package example.kotlin;
 
-import copper.loader.mod.LanguageAdapter;
-import copper.loader.mod.LanguageAdapterException;
+import copper.loader.mod.adapter.LanguageAdapter;
+import copper.loader.mod.adapter.LanguageAdapterException;
 import copper.loader.mod.Mod;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -92,7 +92,7 @@ public class KotlinAdapter implements LanguageAdapter {
 ### 注册规则与生命周期
 
 - **初始化时机**：所有 `languageAdapters` 在所有模组容器初始化完成（`Mods.init()` 末尾）时实例化并注册，早于各模组的 `bootstrap()`、`load()` 与任何 `entrypoints` 查询。
-- **保留名**：`"default"` 为内置 Java 适配器的保留名称，不允许被覆盖。
+- **保留名**：`"default"`（`LanguageAdapter.DEFAULT`）为内置 Java 适配器的保留名称，不允许被覆盖；运行时可通过 `Loader.mods.adapters.get(name)` / `Loader.mods.adapters.all()` 查询已注册适配器。
 - **唯一性**：多个模组不能注册同名的语言适配器，发生冲突时加载器会直接报错退出。
 
 ## 在下游模组中使用

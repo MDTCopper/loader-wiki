@@ -75,9 +75,12 @@ for (Mod mod : Loader.mods.getMods()) {
 2. 在合适时机（例如 `init()` 或界面构建时）以自身模组 id 作为入口点键查询并调用实现方：
 
 ```java
-if (Loader.mods.hasEntrypoints("alice:modmenu")) {
+import copper.loader.Loader;
+import copper.loader.mod.entrypoint.EntrypointContainer;
+
+if (Loader.mods.entrypoints.has("alice:modmenu")) {
     for (EntrypointContainer<ModMenuApi> container :
-            Loader.mods.getEntrypointContainers("alice:modmenu", ModMenuApi.class)) {
+            Loader.mods.entrypoints.getContainers("alice:modmenu", ModMenuApi.class)) {
         String providerId = container.getProvider().id;
         ModMenuApi api = container.getEntrypoint();
         registerEntry(providerId, api);

@@ -21,7 +21,8 @@ Copper 使用的 Mixin 是 **SpongePowered Mixin 0.8.7 的修改版**（仓库�
 | ModLauncher 服务（`service.modlauncher.*`） | Fabric/Forge 的类加载服务集成 | 无 |
 | Forge/FML 平台代理 | Forge 专用平台 | 无 |
 | RuntimeDecompiler（Fernflower） | 导出时反编译 | 无（导出仍可用，见下文） |
-| 混淆相关（`tools.obfuscation.*` 的 JSON/Mapping） | 官方混淆映射 | **Mindustry 不混淆，无需映射** |
+| 混淆与 Refmap 子系统（`RemapperChain`、`IRemapper`、`ReferenceMapper`、MCP/FG3 映射） | 官方混淆映射与 refmap 生成 | **Mindustry 不混淆，无需映射**；AP 亦不再依赖 Guava |
+| 旧版兼容壳与未使用服务（`src/legacy`、`IMixinConnector`、`IClassTracker`、`IMixinAuditTrail`、`LoggerAdapterJava`） | pre-0.8 兼容与 Minecraft 启动器钩子 | 无，由 `MixinEngineService` 与 `MixinScope` 统一接管 |
 | `module-info` 等 | Java 模块化 | 无 |
 
 **结论：** 面向 Minecraft 的配置项（`refmap`、混淆映射、`MixinPlatformAgent` 等）在 Copper 中不存在或无效，不要使用。
@@ -79,7 +80,7 @@ public abstract class MyPatch { ... }
 在 Minecraft 生态中，访问拓宽需要独立的配置文件（Fabric AccessWidener / Forge AccessTransformer）及加载器配合。Copper 将其统一收口到 Mixin V1 配置的 **`access` 节** 中：
 
 - 支持 `accessible`（转为 `public`）、`extendable`（移除类/方法的 `final`）、`mutable`（移除字段的 `final`），并支持按端（`common`/`client`/`server`）分组；
-- 在 Mixin 注入**之前**由 Pre-Mixin `ClassTweaker` 执行，确保 Mixin 类与模组代码都能看到拓宽后的成员；
+- 在 Mixin 注入**之前**通过 `MixinCoprocessorTweaker` 协处理器执行，确保 Mixin 类与模组代码都能看到拓宽后的成员；
 - **无版本过滤**：目标类/成员存在时自动应用，不存在时静默跳过；
 - 配合 [`io.github.mdtcopper.smelter`](/zh/developers/smelter/) 插件时，编译期也会对目标依赖应用相同的 `access` 拓宽，无需再为单纯放宽可见性编写样板化的 `@Accessor` / `@Invoker`。
 

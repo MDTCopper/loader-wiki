@@ -68,6 +68,9 @@ Copper 模组使用 **`copper.mod.json`**（或 `copper.mod.hjson`）作为元�
     "imports": {
       "dep:mod": ["include dep.sub.*", "include dep.extra.*"]
     },
+    "extensions": [
+      "example.examplemod.mixinext"
+    ],
 
     "mixins": {
       "mindustry": "mixins/mindustry.json",
@@ -193,7 +196,7 @@ for (Mod mod : Loader.mods.getMods()) {
 ### languageAdapters
 
 - 类型：对象（映射：适配器名称 → 实现类全限定名），默认 `{}`
-- 由语言库前置模组声明自定义 `copper.loader.mod.LanguageAdapter` 实现，供下游模组在 `main` 或 `entrypoints` 中引用；`"default"` 为内置保留名，不可覆盖（详见[语言适配器](/zh/developers/language-adapters/)）。
+- 由语言库前置模组声明自定义 `copper.loader.mod.adapter.LanguageAdapter` 实现，供下游模组在 `main` 或 `entrypoints` 中引用；`"default"` 为内置保留名，不可覆盖（详见[语言适配器](/zh/developers/language-adapters/)）。
 
 ```json
 "languageAdapters": {
@@ -227,22 +230,25 @@ for (Mod mod : Loader.mods.getMods()) {
 
 **命名空间与可选依赖可见性：** 第三方模组定义入口点键时，推荐使用自身模组 id 作为前缀（`作者:模组名` 或 `作者:模组名:子键`，如 `alice:modmenu`、`alice:modmenu:screens`）。当入口点键以某个已安装的 Copper 模组 id 开头时，Copper 会在解析阶段自动为提供方建立指向该模组**导出类**的可选可见性通道，无需把对方写进必填的 `dependencies` 中。
 
-消费方模组通过 `Loader.mods`（`copper.loader.Loader`）按模组加载顺序查询与调用入口点，同一入口点在同一目标类型下只实例化一次并缓存：
+消费方模组通过 `Loader.mods.entrypoints`（`copper.loader.mod.entrypoint.Entrypoints`）按模组加载顺序查询与调用入口点，同一入口点在同一目标类型下只实例化一次并缓存：
 
 ```java
+import copper.loader.Loader;
+import copper.loader.mod.entrypoint.EntrypointContainer;
+
 // 快速检查是否存在入口点（不触发类加载）
-if (Loader.mods.hasEntrypoints("alice:modmenu")) {
+if (Loader.mods.entrypoints.has("alice:modmenu")) {
     // 直接获取实例列表
-    List<ModMenuApi> apis = Loader.mods.getEntrypoints("alice:modmenu", ModMenuApi.class);
+    List<ModMenuApi> apis = Loader.mods.entrypoints.get("alice:modmenu", ModMenuApi.class);
 
     // 附带来源模组信息的懒加载容器
-    for (EntrypointContainer<ModMenuApi> c : Loader.mods.getEntrypointContainers("alice:modmenu", ModMenuApi.class)) {
+    for (EntrypointContainer<ModMenuApi> c : Loader.mods.entrypoints.getContainers("alice:modmenu", ModMenuApi.class)) {
         String modId = c.getProvider().id;
         ModMenuApi api = c.getEntrypoint();
     }
 
     // 批量调用（单个失败不会中断其余模组，最终汇总抛出 EntrypointException）
-    Loader.mods.invokeEntrypoints("alice:modmenu", ModMenuApi.class, api -> api.register());
+    Loader.mods.entrypoints.invoke("alice:modmenu", ModMenuApi.class, api -> api.register());
 }
 ```
 
@@ -317,6 +323,19 @@ if (Loader.mods.hasEntrypoints("alice:modmenu")) {
 
 > 行为细节与典型用法见[类隔离机制 · 导入规则](/zh/developers/class-visibility/#导入规则)。
 
+### extensions
+
+- 类型：字符串数组，默认 `[]`
+- 声明运行在 **Mixin 变换管线之外**的扩展包列表（例如自定义的 `IMixinConfigPlugin`、`IEnvironmentTokenProvider`、`InjectionPoint`、`ITargetSelectorDynamic`、`IMixinErrorHandler` 等）；
+- 每个元素必须是精确包名（自动去除尾部 `.`，禁止空白字符、`/` 与 `*`）；
+- 属于 `extensions` 包的类由容器专属的 `ExtensionClassLoader` 直接加载原始字节码，不经过 Mixin 变换，且无法访问任何模组的非扩展类（详见[类隔离机制 · 扩展包与 ExtensionClassLoader](/zh/developers/class-visibility/#扩展包与-extensionclassloader)）。
+
+```json
+"extensions": [
+  "example.examplemod.mixinext"
+]
+```
+
 ### mixins
 
 - 类型：对象（映射：目标模组 id → 配置路径）
@@ -364,4 +383,5 @@ meta version is not supported: <版本号>
 | `conflicts` | 对象 | 否 | `{}` | 显式冲突（id → 版本过滤） |
 | `exports` | 字符串数组 | 否 | `[]` | 导出规则 |
 | `imports` | 对象 | 否 | `{}` | 导入规则（依赖 id → 规则） |
+| `extensions` | 字符串数组 | 否 | `[]` | 脱离 Mixin 管线的扩展包列表（`ExtensionClassLoader`） |
 | `mixins` | 对象 | 否 | `{}` | Mixin 配置（目标 id → 路径） |

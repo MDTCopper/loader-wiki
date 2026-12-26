@@ -179,10 +179,14 @@ Copper 的 Mixin 配置**不是**原版 SpongePowered Mixin 的 `mixins.json` �
   - `required`：布尔值，默认 `true`。为 `true` 时，如果本配置中的**任何** Mixin 应用失败，加载直接失败。
   - `configPriority`：整数，默认 `1000`。配置级优先级。
   - `mixinPriority`：整数，默认 `1000`。Mixin 级默认优先级。
-  - `plugin`：可选，Mixin 配置插件类名。
+  - `plugin`：可选，Mixin 配置插件类名（`IMixinConfigPlugin`）。
   - `injectors`：可选，注入器相关配置对象。
   - `overwrites`：可选，覆写相关配置对象。
   - `tokenProviders`：可选，`string[]`。声明由该模组提供的自定义 `IEnvironmentTokenProvider` 实现类全限定名列表，自动注册到当前模组 ID 对应的命名空间下，供 `constraints` 运行时安全校验使用。
+
+<Aside type="caution" title="插件与扩展类必须放在 extensions 包中">
+	`options.mixin.plugin`、`tokenProviders` 以及自定义的 `InjectionPoint`、`ITargetSelectorDynamic`、`IMixinErrorHandler` 均通过容器的 `ExtensionClassLoader` 加载。请务必将它们所在的包声明到 `copper.mod.json` 的 [`extensions`](/zh/developers/mod-meta/#extensions) 数组中，否则引擎将无法找到对应类。
+</Aside>
 - **`options.access`**：预留字段，供未来 `access` 相关选项使用。
 
 ## 版本过滤器写法速查

@@ -175,11 +175,22 @@ Copper 的 Mixin 0.2 在解析类信息时会跟踪每个类的所属容器（`S
 
 ## 类加载的查找顺序
 
-在模组容器内查找一个类时，按以下顺序：
+在模组容器内查找一个类时（`ContainerClassLoader`），按以下顺序：
 
-1. **自己的类**（优先）；
-2. **Mixin 目标容器**的公开类（如果你声明了 Mixin 目标，见下文）；
-3. **依赖容器**的公开类。
+1. **JDK 核心类**（`java.*` / `javax.*`）：委派给平台类加载器；
+2. **本容器的扩展包类**（在 `copper.mod.json` 的 `extensions` 中声明）：委派给本容器的 `ExtensionClassLoader`；
+3. **自己的类**（经过 Mixin 变换，优先于依赖）；
+4. **Mixin 来源容器**的公开类（若其他模组对本容器应用了 Mixin）；
+5. **依赖容器**的公开类（按 `exports` 与 `imports` 过滤）。
+
+## 扩展包与 `ExtensionClassLoader`
+
+Mixin 配置插件（`IMixinConfigPlugin`）、自定义 `IEnvironmentTokenProvider`、自定义 `InjectionPoint` / `ITargetSelectorDynamic` 等组件会在**字节码变换期间**被加载，不能经过 Mixin 管线本身，也不应意外触发游戏类或业务模组类的提前加载。
+
+为此，每个 `MixinContainer` 拥有一个独立的 **`ExtensionClassLoader`**（命名为 `<容器id>:ext`），专门加载在 `copper.mod.json` 的 `extensions` 数组中声明的包：
+
+- **加载顺序**：已加载类 → 父类加载器（`MixinEngine` 所在加载器：JDK、loader、Mixin、ASM）→ 本容器 `extensions` 内的原始字节码（永不经过 Mixin 变换）→ 直接依赖中同样位于 `extensions` 且通过 `exports`/`imports` 放行的类；
+- **严格边界**：`ExtensionClassLoader` **永远看不到**任何容器的非扩展类；反之，模组普通代码（`ContainerClassLoader`）在访问本容器或依赖容器的扩展包类时，会统一委派给对应的 `ExtensionClassLoader`，保证类对象唯一。
 
 ## Mixin 目标与可见性
 

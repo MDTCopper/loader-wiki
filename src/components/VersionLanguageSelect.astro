@@ -25,6 +25,7 @@ const currentBase = (process.env.WIKI_BASE || rootBase).replace(/\/?$/, '/');
 		</svg>
 		<select
 			class="copper-version-select"
+			autocomplete="off"
 			data-current-version={currentVersion}
 			data-current-base={currentBase}
 			data-root-base={rootBase}
@@ -125,11 +126,11 @@ const currentBase = (process.env.WIKI_BASE || rootBase).replace(/\/?$/, '/');
 		display: flex;
 		align-items: center;
 		gap: 0.25rem;
-		color: var(--sl-color-gray-1);
+		color: var(--sl-color-gray-2);
 	}
 
 	.copper-version-label:hover {
-		color: var(--sl-color-gray-2);
+		color: var(--sl-color-white);
 	}
 
 	.copper-version-label .icon {
@@ -162,7 +163,6 @@ const currentBase = (process.env.WIKI_BASE || rootBase).replace(/\/?$/, '/');
 		background-color: transparent;
 		text-overflow: ellipsis;
 		color: inherit;
-		font-size: var(--sl-text-sm);
 		cursor: pointer;
 		appearance: none;
 		-webkit-appearance: none;
